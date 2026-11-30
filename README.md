@@ -6,7 +6,7 @@ A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protom
 
 ## How it works
 
-1. A monthly GitHub Actions job extracts the latest Protomaps daily build: the whole planet for z0–7, plus U.S. states and territories (buffered about 50 km) for z8–15.
+1. Once a month, a Cloudflare cron trigger starts a GitHub Actions job that extracts the latest Protomaps daily build: the whole planet for z0–7, plus U.S. states and territories (buffered about 50 km) for z8–15.
 2. The merged PMTiles archive is uploaded to a private Cloudflare R2 bucket under a dated name, then `pointers.json` is updated to make it live.
 3. A Cloudflare Worker (the stock Protomaps Worker behind a small router) serves it.
 
@@ -33,6 +33,7 @@ Above z7 there is no data outside the buffered U.S. region.
 | `pipeline/` | Python CLI that builds and publishes the tiles |
 | `regions/` | Extraction region polygons |
 | `worker/` | Cloudflare Worker |
+| `trigger/` | Cron Worker that starts the monthly build (not built yet) |
 | `styles/` | Style generator (phase 2) |
 | `tools/style-lab/` | Visual style iteration tool (phase 2) |
 
@@ -77,16 +78,23 @@ Cloudflare:
 - [ ] Create an R2 API token limited to that bucket
 - [ ] Deploy the Worker and attach a custom domain
 - [ ] Set `ALLOWED_ORIGINS` on the Worker in the dashboard
+- [ ] Deploy the trigger Worker and give it its GitHub token
 
 GitHub:
 
 - [ ] Add secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
 - [ ] Add variables `R2_BUCKET`, `BASEMAPS_HOST`
 - [ ] Run the build workflow manually once
+- [ ] Create a fine-grained token for the trigger (this repo only, Actions read and write)
+
+Alerting:
+
+- [ ] Set up the "no recent build" alert and send a test
 
 ## To-do
 
-- [ ] Draft a maintenance plan: anticipate what upkeep this project will need over time
+- [ ] Draft a maintenance plan: anticipate what upkeep this project will need over time (including yearly renewal of the trigger's GitHub token)
+- [ ] Keep a log of past builds in R2
 - [x] Add a license
 
 ## Attribution

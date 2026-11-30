@@ -6,7 +6,7 @@ Works Public needs its own vector basemap for custom mapping projects: MapLibre 
 
 - **Tiles** come from the Protomaps daily planet build. We keep the whole planet at z0–7 and the US (states plus territories, buffered by about 50 km) at z8–15.
 - **Storage** is Cloudflare R2. A small Worker on a custom domain serves the tiles.
-- **Rebuilds** run monthly in GitHub Actions (public repo).
+- **Rebuilds** run monthly in GitHub Actions (public repo), started by a Cloudflare cron trigger.
 
 The work happens in phases:
 - **Scaffold**: repo skeleton.
@@ -25,7 +25,12 @@ The work happens in phases:
   - A small router of our own handles `latest.json`, styles and fonts.
   - Considered and rejected: overwriting the file plus clearing the cache, editing URLs in every style, and Cloudflare redirect rules. Reason: the wrapper keeps all the logic in the repo, in one Worker, with an R2-only CI token.
 - **Access:** an allowlist of websites. Requests with no `Origin` header (QGIS, curl) are allowed.
-- **Retention:** the current build plus the previous one, which open sessions need and which is the rollback. Nothing older.
+- **Retention:** the current build plus the previous one, which open sessions need and which is the rollback. Nothing older. Nothing is deleted because of age: if builds stop, the last one keeps serving.
+- **Schedule:** a small Cloudflare cron Worker starts the build through GitHub's `workflow_dispatch` API. The workflow has no `schedule` trigger.
+  - Why: GitHub disables scheduled workflows in public repos after 60 days without repository activity.
+  - Cost: a GitHub token to renew about once a year. If it lapses, the map keeps serving and its data gets older; builds can still be started by hand.
+  - Considered and rejected: committing a build log to keep the repo active (logs don't belong in the code base), re-enabling the workflow through the API (no documentation that it resets the clock), and a private repo (smaller runners).
+  - A GitHub App would avoid expiry but needs authentication code to maintain. Revisit if renewal gets annoying.
 - **Local data dir:** `~/Data/@workspublic/basemaps`.
 
 ## Public URLs
@@ -97,6 +102,7 @@ regions/
 pipeline/               uv project; typer CLI `basemaps` (httpx; wraps the pmtiles and rclone commands)
   src/basemaps/cli.py   latest-build, extract, merge, verify, upload, promote, prune, smoke, build (all steps)
 worker/                 as above
+trigger/                cron Worker that starts the monthly build
 styles/                 phase 2 placeholder (README only)
 tools/style-lab/        phase 2 placeholder (README only)
 .github/workflows/build-tiles.yml
@@ -141,15 +147,23 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - Deploy with `wrangler`.
    - One-time manual setup: attach the custom domain and set `ALLOWED_ORIGINS` in the dashboard.
 9. **GitHub Actions** (`build-tiles.yml`).
-   - Triggers: `schedule` (monthly, `0 6 2 * *`) and `workflow_dispatch` (inputs: `build_date`, `dry_run`). It never runs on `pull_request`.
+   - Trigger: `workflow_dispatch` only (inputs: `region`, `build_date`, `dry_run`). No `schedule`, and it never runs on `pull_request`.
    - Settings: `concurrency`, 360-minute timeout, a free-disk-space step, `jdx/mise-action`, `df -h` logged after each stage, and third-party actions pinned to exact commits.
    - Secrets: an R2 token limited to this bucket (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`). Repo variables: `R2_BUCKET`, `BASEMAPS_HOST`.
-   - Keepalive: an API-based step so GitHub doesn't disable the schedule after 60 days without activity.
    - Writes a summary to `$GITHUB_STEP_SUMMARY`.
    - Ends with `basemaps smoke` against the live host.
-10. **README checklist for one-time setup:**
-    - Cloudflare: R2 bucket, bucket-limited API token, custom domain on the Worker, `ALLOWED_ORIGINS`.
-    - GitHub: secrets and variables, then the first manual run.
+10. **Monthly trigger and alert.**
+    - `trigger/`: a separate Worker from the one serving tiles, so the public-facing Worker never holds a GitHub token. It has only a `scheduled` handler and no public route.
+    - Cron `0 6 2 * *` (UTC). It dispatches `build-tiles.yml` on `main`, passing `region=us-buffered` (the workflow's default is `dc`) and `dry_run=false`. A failed request throws, so it shows in the Worker's logs.
+    - Token: a fine-grained personal access token limited to this repo with Actions read and write, stored as a Worker secret. 366-day expiry.
+    - Alert: fires when no build has been published for about 35 days, whatever the cause (lapsed token, failed build, upstream change, broken trigger). It must not depend on the GitHub token or the trigger Worker.
+    - Proposed delivery (to confirm): a Healthchecks.io check that the workflow pings after a successful `promote`; it emails when the ping doesn't arrive. The ping URL is a GitHub secret. Confirm what the email can say by sending a test alert.
+    - `docs/runbook.md`: what to do when the alert fires, including how to find the cause, renew the token and start a build by hand. The alert points to it.
+    - Test: force one alert, and start one build from the cron handler.
+11. **README checklist for one-time setup:**
+    - Cloudflare: R2 bucket, bucket-limited API token, custom domain on the Worker, `ALLOWED_ORIGINS`, trigger Worker and its token secret.
+    - GitHub: the trigger's token, secrets and variables, then the first manual run.
+    - Alert: create the check and add its ping URL as a secret.
 
 ## Phase 2 (outline only; planned later)
 
