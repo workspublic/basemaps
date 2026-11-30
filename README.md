@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 in progress. The extraction regions are built; the pipeline commands are still stubs. See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 in progress. The extraction regions are built and `latest-build` works; the other pipeline commands are still stubs. See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -42,6 +42,7 @@ Above z7 there is no data outside the buffered U.S. region.
 mise trust && mise install
 cp .env.example .env   # then set DATA_DIR
 uv run --project pipeline basemaps --help
+uv run --directory pipeline pytest   # tests
 ```
 
 ## One-time deployment setup

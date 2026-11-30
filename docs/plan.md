@@ -102,7 +102,7 @@ tools/style-lab/        phase 2 placeholder (README only)
 .github/workflows/build-tiles.yml
 ```
 
-Data dir stages under `$DATA_DIR`: `00_meta/` (build info, BLAKE3 hashes), `10_extract/`, `20_merged/`, `30_verified/`. In CI, `DATA_DIR` is a folder on the runner.
+Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (build info, BLAKE3 hashes), `10_extract/`, `20_merged/`, `30_verified/`. In CI, `DATA_DIR` is a folder on the runner.
 
 ## Phase 1 steps (each is roughly one commit)
 
@@ -116,7 +116,8 @@ Data dir stages under `$DATA_DIR`: `00_meta/` (build info, BLAKE3 hashes), `10_e
 3. **Find the latest build.**
    - `latest-build` finds the newest daily v4 build from the maps.protomaps.com/builds listing. We'll confirm its machine-readable endpoint while implementing this step.
    - Endpoint found: `https://build-metadata.protomaps.dev/builds.json` lists key, size, b3sum, upload time and version; files are at `https://build.protomaps.com/<key>`.
-   - It records the URL and BLAKE3 hash in `00_meta/` and fails clearly if the listing format changes.
+   - It records the URL, size, version and BLAKE3 hash in `00_meta/build.json`, and fails clearly if the listing format changes. The hash is for provenance only: extracts use range requests, so the whole file is never available to verify. A HEAD request checks that the size matches the listing.
+   - Fails if the newest build is more than 7 days old or is not schema v4, rather than falling back to an older one. `--date YYYYMMDD` picks a specific build.
 4. **Extract and merge.**
    - `pmtiles extract <remote> --maxzoom=7` for the planet, `pmtiles extract <remote> --region=us-buffered.geojson --minzoom=8` for the US, then `pmtiles merge`.
    - Set `--download-threads` and `--overfetch`.

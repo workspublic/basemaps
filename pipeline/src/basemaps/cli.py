@@ -1,8 +1,11 @@
-"""Command-line entry point. Commands are stubs until phase 1 fills them in."""
+"""Command-line entry point. Unfinished commands are stubs for now."""
 
-from typing import NoReturn
+from typing import Annotated, NoReturn
 
 import typer
+
+from basemaps.builds import BuildError, find_build, save_build
+from basemaps.config import ConfigError, data_dir
 
 app = typer.Typer(no_args_is_help=True, help="Build and publish PMTiles basemaps.")
 
@@ -13,9 +16,22 @@ def _not_implemented(command: str) -> NoReturn:
 
 
 @app.command()
-def latest_build() -> None:
-    """Find the newest Protomaps daily build."""
-    _not_implemented("latest-build")
+def latest_build(
+    date: Annotated[
+        str | None,
+        typer.Option(help="Use this build (YYYYMMDD) instead of the newest."),
+    ] = None,
+) -> None:
+    """Find a Protomaps daily build and record it for the later steps."""
+    try:
+        directory = data_dir()
+        build = find_build(date)
+        path = save_build(build, directory)
+    except (BuildError, ConfigError) as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=1) from error
+    typer.echo(f"Build {build.date} (schema {build.version}, {build.size / 1e9:.0f} GB)")
+    typer.echo(f"Recorded in {path}")
 
 
 @app.command()
