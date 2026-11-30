@@ -59,6 +59,10 @@ GitHub:
 - [ ] Add variables `R2_BUCKET`, `BASEMAPS_HOST`
 - [ ] Run the build workflow manually once
 
+## To-do
+
+- [ ] Draft a maintenance plan: anticipate what upkeep this project will need over time
+
 ## Attribution
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Basemap schema and builds by [Protomaps](https://protomaps.com).
