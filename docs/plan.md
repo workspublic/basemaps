@@ -122,6 +122,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - `pmtiles extract <remote> --maxzoom=7` for the planet, `pmtiles extract <remote> --region=us-buffered.geojson --minzoom=8` for the US, then `pmtiles merge`.
    - Set `--download-threads` and `--overfetch`.
    - If `--minzoom=8` is slow on the remote file (the docs say it "may require many more requests"), extract US z0–15 instead and then re-extract z8–15 from that local file.
+   - Done. Files are named by build date and region (e.g. `20_merged/YYYYMMDD-us-buffered.pmtiles`) so a test build can't be mistaken for the real one. `upload` should only accept the `us-buffered` build.
 5. **Verify.**
    - `pmtiles verify`, then check the header: zoom range, bounds, tile type and compression.
    - Check that the metadata `version` major is 4, and fail otherwise.
@@ -156,6 +157,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
   - A stable layer id marks where data layers go (between basemap and labels), and there's a labels-only variant.
   - Confirm the package version is compatible with the v4 tile schema.
 - Fonts: self-host the basemaps-assets fonts under R2 `fonts/`.
+  - The tiles' metadata names an encoded Devanagari font (`pgf:devanagari`: NotoSansDevanagari-Regular, version 1), so the self-hosted fonts need to include it.
 - `tools/style-lab/`: Vue + TS + Tailwind + pnpm + MapLibre.
   - Swipe or side-by-side comparison; load styles by URL or JSON config.
   - Live reload from the generator, and sample data overlays to judge contrast.

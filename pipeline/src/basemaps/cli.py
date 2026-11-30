@@ -1,13 +1,29 @@
 """Command-line entry point. Unfinished commands are stubs for now."""
 
+from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
 
-from basemaps.builds import BuildError, find_build, save_build
+from basemaps import tiles
+from basemaps.builds import BuildError, find_build, load_build, save_build
 from basemaps.config import ConfigError, data_dir
 
 app = typer.Typer(no_args_is_help=True, help="Build and publish PMTiles basemaps.")
+
+
+RegionOption = Annotated[
+    Path, typer.Option(help="GeoJSON region for the high zooms.")
+]
+
+
+def _fail(error: Exception) -> NoReturn:
+    typer.echo(f"Error: {error}", err=True)
+    raise typer.Exit(code=1) from error
+
+
+def _report(path: Path) -> None:
+    typer.echo(f"Wrote {path} ({path.stat().st_size / 1e6:,.0f} MB)")
 
 
 def _not_implemented(command: str) -> NoReturn:
@@ -28,22 +44,37 @@ def latest_build(
         build = find_build(date)
         path = save_build(build, directory)
     except (BuildError, ConfigError) as error:
-        typer.echo(f"Error: {error}", err=True)
-        raise typer.Exit(code=1) from error
+        _fail(error)
     typer.echo(f"Build {build.date} (schema {build.version}, {build.size / 1e9:.0f} GB)")
     typer.echo(f"Recorded in {path}")
 
 
 @app.command()
-def extract() -> None:
+def extract(
+    region: RegionOption = tiles.DEFAULT_REGION,
+    download_threads: Annotated[
+        int, typer.Option(min=1, help="Parallel download requests.")
+    ] = tiles.DEFAULT_DOWNLOAD_THREADS,
+) -> None:
     """Extract the low-zoom planet and the high-zoom region."""
-    _not_implemented("extract")
+    try:
+        directory = data_dir()
+        files = tiles.extract(directory, load_build(directory), region, download_threads)
+    except (BuildError, ConfigError, tiles.TileError) as error:
+        _fail(error)
+    _report(files.world)
+    _report(files.region)
 
 
 @app.command()
-def merge() -> None:
+def merge(region: RegionOption = tiles.DEFAULT_REGION) -> None:
     """Merge the two extracts into one archive."""
-    _not_implemented("merge")
+    try:
+        directory = data_dir()
+        files = tiles.merge(directory, load_build(directory), region)
+    except (BuildError, ConfigError, tiles.TileError) as error:
+        _fail(error)
+    _report(files.merged)
 
 
 @app.command()

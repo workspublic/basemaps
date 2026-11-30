@@ -134,3 +134,14 @@ def save_build(build: Build, data_dir: Path) -> Path:
     partial.write_text(json.dumps(asdict(build), indent=2) + "\n")
     partial.replace(path)
     return path
+
+
+def load_build(data_dir: Path) -> Build:
+    """Read the build recorded by `latest-build`."""
+    path = record_path(data_dir)
+    try:
+        return Build(**json.loads(path.read_text()))
+    except FileNotFoundError as error:
+        raise BuildError(f"{path} not found; run `latest-build` first") from error
+    except (json.JSONDecodeError, TypeError) as error:
+        raise BuildError(f"{path} is unreadable; run `latest-build` again") from error
