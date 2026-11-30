@@ -1,0 +1,5 @@
+# Install scripts these tools need; pnpm blocks all others.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true

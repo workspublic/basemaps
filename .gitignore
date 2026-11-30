@@ -16,3 +16,6 @@ node_modules/
 dist/
 
 .DS_Store
+
+# Small made-up archive for the Worker tests
+!worker/test/fixtures/*.pmtiles

@@ -76,9 +76,8 @@ worker/
   vendor/protomaps/          stock serverless/cloudflare/src/index.ts + serverless/shared/index.ts, UNMODIFIED
   vendor/protomaps/UPSTREAM.md   pinned upstream commit + re-copy command
   src/router.ts              our code: a few dozen lines
-  wrangler.toml              BUCKET binding; PMTILES_PATH="tiles/{name}.pmtiles";
-                             CACHE_CONTROL="public, max-age=31536000, immutable"; keep_vars = true
-  package.json               pmtiles (pinned), wrangler, vitest + @cloudflare/vitest-pool-workers
+  wrangler.toml              BUCKET binding; CACHE_CONTROL="public, max-age=31536000, immutable"; keep_vars = true
+  package.json               pmtiles (pinned), wrangler, vitest + @cloudflare/vitest-plugin
 ```
 
 What the router does:
@@ -153,6 +152,11 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - Copy the stock files into `vendor/`, then write `router.ts` and unit tests (vitest, with a tiny test PMTiles file in a simulated R2 bucket).
    - Deploy with `wrangler`.
    - One-time manual setup: attach the custom domain and set `ALLOWED_ORIGINS` in the dashboard.
+   - Written and tested locally, not yet deployed. Differences from the design above:
+     - No `PMTILES_PATH`: the public path, minus `.pmtiles`, already is the R2 key.
+     - An unlisted build triggers an early re-read of `pointers.json`, so a just-promoted build isn't refused by an instance holding an older copy.
+     - Styles and fonts are cached by browsers only, not at the edge.
+     - `workers.dev` and preview URLs are off, so only the custom domain serves the bucket.
 9. **GitHub Actions** (`build-tiles.yml`).
    - Trigger: `workflow_dispatch` only (inputs: `region`, `build_date`, `dry_run`). No `schedule`, and it never runs on `pull_request`.
    - Settings: `concurrency`, 360-minute timeout, a free-disk-space step, `jdx/mise-action`, `df -h` logged after each stage, and third-party actions pinned to exact commits.

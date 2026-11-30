@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 in progress. The extraction regions are built, and the CLI can build, verify and publish; the Worker and automated publishing are not built yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 in progress. The extraction regions are built, the CLI can build, verify and publish, and the Worker is written but not deployed; automated publishing is not built yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -32,7 +32,7 @@ Above z7 there is no data outside the buffered U.S. region.
 | --- | --- |
 | `pipeline/` | Python CLI that builds and publishes the tiles |
 | `regions/` | Extraction region polygons |
-| `worker/` | Cloudflare Worker |
+| `worker/` | Cloudflare Worker ([how it works and how to deploy](worker/README.md)) |
 | `trigger/` | Cron Worker that starts the monthly build (not built yet) |
 | `styles/` | Style generator (phase 2) |
 | `tools/style-lab/` | Visual style iteration tool (phase 2) |
@@ -90,7 +90,7 @@ Cloudflare:
 
 - [x] Create the R2 bucket (Standard storage class, automatic location, no public access)
 - [x] Create an R2 account API token: Object Read & Write, applied to that bucket only
-- [ ] Deploy the Worker and attach a custom domain
+- [ ] Deploy the Worker and attach a custom domain ([steps](worker/README.md#deploy))
 - [ ] Set `ALLOWED_ORIGINS` on the Worker in the dashboard
 - [ ] Deploy the trigger Worker and give it its GitHub token
 
