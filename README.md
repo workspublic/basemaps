@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** scaffold only. See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 in progress. The extraction regions are built; the pipeline commands are still stubs. See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 

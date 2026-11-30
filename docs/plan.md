@@ -92,7 +92,7 @@ mise.toml               pins pmtiles (go-pmtiles), rclone, duckdb, node, pnpm, p
 .env.example            DATA_DIR, R2_* variable names (no values)
 regions/
   build_region.sql      DuckDB spatial: Census boundaries → buffer → union → simplify → split at 180°
-  us.geojson            output, committed (small, reviewed build input, like a config file)
+  us-buffered.geojson            output, committed (small, reviewed build input, like a config file)
   dc.geojson            tiny region for local test runs
 pipeline/               uv project; typer CLI `basemaps` (httpx; wraps the pmtiles and rclone commands)
   src/basemaps/cli.py   latest-build, extract, merge, verify, upload, promote, prune, smoke, build (all steps)
@@ -109,14 +109,16 @@ Data dir stages under `$DATA_DIR`: `00_meta/` (build info, BLAKE3 hashes), `10_e
 1. **Scaffold.** `git init`, the layout above, `mise.toml`, README (URL scheme plus setup checklist), `.gitignore`.
 2. **Region polygon.**
    - Write `build_region.sql`. It reads the Census cartographic boundary states file, which includes PR, VI, GU, MP and AS.
-   - Buffer by 50 km in a local projected CRS for each group: CONUS 5070, Alaska 3338, Hawaii and Pacific territories in suitable UTM zones.
-   - Union, simplify, transform to 4326, and clip/split at ±180° for the Aleutians.
-   - Write `us.geojson`, plus the tiny `dc.geojson` for local test runs.
+   - Buffer by 50 km, giving each polygon part its own azimuthal equidistant projection (no UTM zones to pick).
+   - Union, fill interior holes, simplify, and split at ±180° for the Aleutians.
+   - Write `us-buffered.geojson`, plus the tiny `dc.geojson` for local test runs.
+   - Done. A dry run against build 20261130 (schema 4.15.2) estimated 191 MB for the planet z0–7 and 18 GB for the region z8–15. `--minzoom=8` on the remote file ran without trouble.
 3. **Find the latest build.**
    - `latest-build` finds the newest daily v4 build from the maps.protomaps.com/builds listing. We'll confirm its machine-readable endpoint while implementing this step.
+   - Endpoint found: `https://build-metadata.protomaps.dev/builds.json` lists key, size, b3sum, upload time and version; files are at `https://build.protomaps.com/<key>`.
    - It records the URL and BLAKE3 hash in `00_meta/` and fails clearly if the listing format changes.
 4. **Extract and merge.**
-   - `pmtiles extract <remote> --maxzoom=7` for the planet, `pmtiles extract <remote> --region=us.geojson --minzoom=8` for the US, then `pmtiles merge`.
+   - `pmtiles extract <remote> --maxzoom=7` for the planet, `pmtiles extract <remote> --region=us-buffered.geojson --minzoom=8` for the US, then `pmtiles merge`.
    - Set `--download-threads` and `--overfetch`.
    - If `--minzoom=8` is slow on the remote file (the docs say it "may require many more requests"), extract US z0–15 instead and then re-extract z8–15 from that local file.
 5. **Verify.**
