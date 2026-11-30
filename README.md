@@ -62,6 +62,7 @@ GitHub:
 ## To-do
 
 - [ ] Draft a maintenance plan: anticipate what upkeep this project will need over time
+- [ ] Add a license
 
 ## Attribution
 
