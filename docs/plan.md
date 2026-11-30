@@ -148,6 +148,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
      - Added `rollback`, which swaps latest and previous. `promote` refuses to move latest to an older date.
      - `upload` never overwrites a live build with different content, because its URLs are cached as immutable.
      - The hash check compares MD5: the one rclone stores with the object against the local file's. Each uploaded part is also checked in transit.
+   - Tried against R2 with the DC build: `upload`, `promote` and `prune --dry-run` worked. That file is small enough to upload in one piece, so a multipart upload to R2 gets its first real test with the full US build.
 8. **Worker.**
    - Copy the stock files into `vendor/`, then write `router.ts` and unit tests (vitest, with a tiny test PMTiles file in a simulated R2 bucket).
    - Deploy with `wrangler`.
