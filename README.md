@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 in progress. The extraction regions are built, and `latest-build`, `extract`, `merge` and `verify` work; the other pipeline commands are still stubs. See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 in progress. The extraction regions are built, and `latest-build`, `extract`, `merge`, `verify` and `build` work; publishing is not implemented yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -57,6 +57,17 @@ uv run --project pipeline basemaps verify --region regions/dc.geojson
 ```
 
 Leave off `--region` to build the full U.S. region (about 18 GB).
+
+## Build on GitHub
+
+Run the **Build tiles** workflow from the Actions tab, or:
+
+```sh
+gh workflow run build-tiles.yml -f region=dc          # quick test
+gh workflow run build-tiles.yml -f region=us-buffered  # full build
+```
+
+It builds and verifies but publishes nothing, and needs no secrets. The run's summary page shows file sizes and disk usage.
 
 ## One-time deployment setup
 

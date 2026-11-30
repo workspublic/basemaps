@@ -1,0 +1,86 @@
+name: Build tiles
+
+# Manual only for now: it builds and verifies but publishes nothing.
+# Never add pull_request triggers; this workflow will hold upload credentials.
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: Region to build (dc is a quick test)
+        type: choice
+        default: dc
+        options: [dc, us-buffered]
+      build_date:
+        description: Protomaps build as YYYYMMDD (blank for the newest)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-tiles
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      REGION: regions/${{ inputs.region }}.geojson
+      BUILD_DATE: ${{ inputs.build_date }}
+      BASEMAPS: uv run --project pipeline --locked --no-dev basemaps
+    steps:
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.7
+          install_args: github:protomaps/go-pmtiles python uv
+
+      - name: Set up data dir and record free disk space
+        run: |
+          echo "DATA_DIR=$RUNNER_TEMP/basemaps" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/basemaps"
+          # RUNNER_TEMP is meant to expand inside the inner shell
+          # shellcheck disable=SC2016
+          nohup bash -c 'while true; do df --output=avail -BM "$RUNNER_TEMP" | tail -1; sleep 5; done' \
+            > "$RUNNER_TEMP/disk-free.log" 2>/dev/null &
+
+      - name: Find build
+        run: $BASEMAPS latest-build ${BUILD_DATE:+--date "$BUILD_DATE"}
+
+      - name: Extract
+        run: $BASEMAPS extract --region "$REGION"
+
+      - name: Merge
+        run: $BASEMAPS merge --region "$REGION"
+
+      - name: Verify
+        run: $BASEMAPS verify --region "$REGION"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## $REGION"
+            echo '```'
+            cat "$DATA_DIR/00_meta/build.json" || echo "no build recorded"
+            echo '```'
+            echo "### Files"
+            echo '```'
+            find "$DATA_DIR" -name '*.pmtiles' -printf '%12s bytes  %P\n' | sort -k3
+            echo '```'
+            echo "### Disk free (sampled every 5 s)"
+            echo "- Before building: $(head -1 "$RUNNER_TEMP/disk-free.log" | tr -d ' ')"
+            echo "- Lowest: $(tr -d ' M' < "$RUNNER_TEMP/disk-free.log" | sort -n | head -1)M"
+          } >> "$GITHUB_STEP_SUMMARY"

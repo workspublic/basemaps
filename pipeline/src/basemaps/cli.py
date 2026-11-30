@@ -114,6 +114,22 @@ def smoke() -> None:
 
 
 @app.command()
-def build() -> None:
-    """Run every build and publish step in order."""
-    _not_implemented("build")
+def build(
+    date: Annotated[
+        str | None,
+        typer.Option(help="Use this build (YYYYMMDD) instead of the newest."),
+    ] = None,
+    region: RegionOption = tiles.DEFAULT_REGION,
+) -> None:
+    """Find, extract, merge and verify. Publishing is not implemented yet."""
+    try:
+        directory = data_dir()
+        chosen = find_build(date)
+        save_build(chosen, directory)
+        typer.echo(f"Build {chosen.date} (schema {chosen.version})")
+        tiles.extract(directory, chosen, region)
+        tiles.merge(directory, chosen, region)
+        path = verification.verify(directory, chosen, region)
+    except (BuildError, ConfigError, tiles.TileError) as error:
+        _fail(error)
+    typer.echo(f"Passed: {path}")
