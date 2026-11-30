@@ -13,12 +13,16 @@ _.file = ".env"
 
 [tasks.region]
 description = "Rebuild the extraction region GeoJSON files from Census boundaries"
+# Don't echo the script before running it; the script reports its own progress.
+quiet = true
 run = '''
 set -eu
 : "${DATA_DIR:?set DATA_DIR in .env}"
 dir="$DATA_DIR/00_raw/census_2025"
 zip="$dir/cb_2025_us_state_500k.zip"
 mkdir -p "$dir"
-[ -f "$zip" ] || { curl -sSfL -o "$zip.part" https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_state_500k.zip && mv "$zip.part" "$zip"; }
-duckdb -init /dev/null -bail -f regions/build_region.sql
+[ -f "$zip" ] || { echo "Downloading Census state boundaries..."; curl -sSfL -o "$zip.part" https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_state_500k.zip && mv "$zip.part" "$zip"; }
+echo "Building regions (usually 20-30 seconds)..."
+NO_COLOR=1 duckdb -init /dev/null -bail -f regions/build_region.sql
+echo "Done: wrote regions/us-buffered.geojson and regions/dc.geojson"
 '''
