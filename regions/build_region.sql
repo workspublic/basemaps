@@ -2,8 +2,9 @@
 -- Run with `mise run region` from the repo root.
 --
 -- Outputs:
---   regions/us-buffered.geojson  states, DC and territories, buffered about 50 km
---   regions/dc.geojson           DC only, unbuffered, for local test runs
+--   regions/us.geojson  states, DC and territories, buffered by buffer_m (50 km).
+--                       A coverage area, not the U.S. boundary.
+--   regions/dc.geojson  DC only, unbuffered, for local test runs
 
 INSTALL spatial;
 LOAD spatial;
@@ -86,7 +87,7 @@ WHERE state = 'DC';
 
 -- pmtiles expects a bare GeoJSON geometry
 COPY (SELECT ST_AsGeoJSON(g)::VARCHAR FROM us)
-TO 'regions/us-buffered.geojson' (FORMAT csv, HEADER false, QUOTE '', DELIMITER E'\t');
+TO 'regions/us.geojson' (FORMAT csv, HEADER false, QUOTE '', DELIMITER E'\t');
 COPY (SELECT ST_AsGeoJSON(g)::VARCHAR FROM dc)
 TO 'regions/dc.geojson' (FORMAT csv, HEADER false, QUOTE '', DELIMITER E'\t');
 

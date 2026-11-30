@@ -15,7 +15,8 @@ from basemaps.builds import Build
 WORLD_MAX_ZOOM = 7
 SOURCE_MAX_ZOOM = 15
 
-DEFAULT_REGION = Path(__file__).resolve().parents[3] / "regions" / "us-buffered.geojson"
+# A coverage area (U.S. plus a 50 km buffer), not the boundary: see regions/README.md
+DEFAULT_REGION = Path(__file__).resolve().parents[3] / "regions" / "us.geojson"
 DEFAULT_DOWNLOAD_THREADS = 8
 
 

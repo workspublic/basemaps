@@ -22,7 +22,7 @@ def remote(tmp_path):
 @pytest.fixture
 def archive(tmp_path):
     def make(date, content=None):
-        path = tmp_path / f"{date}-us-buffered.pmtiles"
+        path = tmp_path / f"{date}-us.pmtiles"
         path.write_text(content or f"build {date}")
         return path
 
@@ -43,7 +43,7 @@ def test_only_the_real_region_publishes_to_production(tmp_path):
     assert publish.tileset(tiles.DEFAULT_REGION) == "protomaps"
     assert publish.tileset(tiles.DEFAULT_REGION.parent / "dc.geojson") == "protomaps-dc"
     # same file name somewhere else is not the real region
-    assert publish.tileset(tmp_path / "us-buffered.geojson") != "protomaps"
+    assert publish.tileset(tmp_path / "us.geojson") != "protomaps"
 
 
 def test_release_cycle(remote, archive):

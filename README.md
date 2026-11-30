@@ -71,7 +71,7 @@ uv run --project pipeline basemaps prune             # delete them
 uv run --project pipeline basemaps rollback          # swap latest and previous
 ```
 
-Each takes `--region`. Only the default `us-buffered` region publishes to the `protomaps` tileset. Any other region gets its own (`--region regions/dc.geojson` goes to `protomaps-dc`), so a DC build is a safe, small trial.
+Each takes `--region`. Only the default `us` region publishes to the `protomaps` tileset. Any other region gets its own (`--region regions/dc.geojson` goes to `protomaps-dc`), so a DC build is a safe, small trial.
 
 ## Build on GitHub
 
@@ -79,7 +79,7 @@ Run the **Build tiles** workflow from the Actions tab, or:
 
 ```sh
 gh workflow run build-tiles.yml -f region=dc          # quick test
-gh workflow run build-tiles.yml -f region=us-buffered  # full build
+gh workflow run build-tiles.yml -f region=us  # full build
 ```
 
 It builds and verifies but publishes nothing, and needs no secrets. The run's summary page shows file sizes and disk usage. A full US build takes about 6 minutes and produces an 18 GB file.

@@ -32,7 +32,7 @@ def covers(geometry: dict, lon: float, lat: float) -> bool:
     return False
 
 
-@pytest.mark.parametrize("name", ["us-buffered", "dc"])
+@pytest.mark.parametrize("name", ["us", "dc"])
 def test_checks_agree_with_region(name):
     """Above the world zooms, a tile is expected exactly where the region is."""
     region = REGIONS / f"{name}.geojson"

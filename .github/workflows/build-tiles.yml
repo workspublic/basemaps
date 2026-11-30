@@ -9,7 +9,7 @@ on:
         description: Region to build (dc is a quick test)
         type: choice
         default: dc
-        options: [dc, us-buffered]
+        options: [dc, us]
       build_date:
         description: Protomaps build as YYYYMMDD (blank for the newest)
         type: string

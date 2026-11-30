@@ -97,7 +97,7 @@ mise.toml               pins pmtiles (go-pmtiles), rclone, duckdb, node, pnpm, p
 .env.example            DATA_DIR, R2_* variable names (no values)
 regions/
   build_region.sql      DuckDB spatial: Census boundaries → buffer → union → simplify → split at 180°
-  us-buffered.geojson            output, committed (small, reviewed build input, like a config file)
+  us.geojson            output, committed (small, reviewed build input, like a config file)
   dc.geojson            tiny region for local test runs
 pipeline/               uv project; typer CLI `basemaps` (httpx; wraps the pmtiles and rclone commands)
   src/basemaps/cli.py   latest-build, extract, merge, verify, upload, promote, prune, smoke, build (all steps)
@@ -117,7 +117,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - Write `build_region.sql`. It reads the Census cartographic boundary states file, which includes PR, VI, GU, MP and AS.
    - Buffer by 50 km, giving each polygon part its own azimuthal equidistant projection (no UTM zones to pick).
    - Union, fill interior holes, simplify, and split at ±180° for the Aleutians.
-   - Write `us-buffered.geojson`, plus the tiny `dc.geojson` for local test runs.
+   - Write `us.geojson`, plus the tiny `dc.geojson` for local test runs.
    - Done. A dry run against build 20261130 (schema 4.15.2) estimated 191 MB for the planet z0–7 and 18 GB for the region z8–15. `--minzoom=8` on the remote file ran without trouble.
 3. **Find the latest build.**
    - `latest-build` finds the newest daily v4 build from the maps.protomaps.com/builds listing. We'll confirm its machine-readable endpoint while implementing this step.
@@ -125,10 +125,10 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - It records the URL, size, version and BLAKE3 hash in `00_meta/build.json`, and fails clearly if the listing format changes. The hash is for provenance only: extracts use range requests, so the whole file is never available to verify. A HEAD request checks that the size matches the listing.
    - Fails if the newest build is more than 7 days old or is not schema v4, rather than falling back to an older one. `--date YYYYMMDD` picks a specific build.
 4. **Extract and merge.**
-   - `pmtiles extract <remote> --maxzoom=7` for the planet, `pmtiles extract <remote> --region=us-buffered.geojson --minzoom=8` for the US, then `pmtiles merge`.
+   - `pmtiles extract <remote> --maxzoom=7` for the planet, `pmtiles extract <remote> --region=us.geojson --minzoom=8` for the US, then `pmtiles merge`.
    - Set `--download-threads` and `--overfetch`.
    - If `--minzoom=8` is slow on the remote file (the docs say it "may require many more requests"), extract US z0–15 instead and then re-extract z8–15 from that local file.
-   - Done. Files are named by build date and region (e.g. `20_merged/YYYYMMDD-us-buffered.pmtiles`) so a test build can't be mistaken for the real one. `upload` should only accept the `us-buffered` build.
+   - Done. Files are named by build date and region (e.g. `20_merged/YYYYMMDD-us.pmtiles`) so a test build can't be mistaken for the real one. `upload` should only accept the `us` build.
 5. **Verify.**
    - `pmtiles verify`, then check the header: zoom range, global bounds, tile type and compression.
    - Check that the metadata `version` major is 4 and matches the chosen build, and that OpenStreetMap is credited.
@@ -144,7 +144,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - `prune` deletes any `tiles/**.pmtiles` that `pointers.json` doesn't list.
    - Done, with these differences:
      - `prune` works on one tileset at a time, and keeps anything newer than latest (uploaded, not yet promoted). It refuses to run if latest is missing from the bucket.
-     - Only the `us-buffered` region publishes to `protomaps`. Other regions get `protomaps-<name>`, so uploads can be tried with a DC build.
+     - Only the `us` region publishes to `protomaps`. Other regions get `protomaps-<name>`, so uploads can be tried with a DC build.
      - Added `rollback`, which swaps latest and previous. `promote` refuses to move latest to an older date.
      - `upload` never overwrites a live build with different content, because its URLs are cached as immutable.
      - The hash check compares MD5: the one rclone stores with the object against the local file's. Each uploaded part is also checked in transit.
@@ -160,7 +160,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - Ends with `basemaps smoke` against the live host.
 10. **Monthly trigger and alert.**
     - `trigger/`: a separate Worker from the one serving tiles, so the public-facing Worker never holds a GitHub token. It has only a `scheduled` handler and no public route.
-    - Cron `0 6 2 * *` (UTC). It dispatches `build-tiles.yml` on `main`, passing `region=us-buffered` (the workflow's default is `dc`) and `dry_run=false`. A failed request throws, so it shows in the Worker's logs.
+    - Cron `0 6 2 * *` (UTC). It dispatches `build-tiles.yml` on `main`, passing `region=us` (the workflow's default is `dc`) and `dry_run=false`. A failed request throws, so it shows in the Worker's logs.
     - Token: a fine-grained personal access token limited to this repo with Actions read and write, stored as a Worker secret. 366-day expiry.
     - Alert: fires when no build has been published for about 35 days, whatever the cause (lapsed token, failed build, upstream change, broken trigger). It must not depend on the GitHub token or the trigger Worker.
     - Delivery: a Healthchecks.io check that the workflow pings after a successful `promote`; it emails when the ping doesn't arrive. The ping URL is a GitHub secret. Confirm what the email can say by sending a test alert.
