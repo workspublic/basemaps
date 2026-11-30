@@ -1,0 +1,17 @@
+# Local config and secrets
+.env
+.dev.vars
+
+# Data (belongs in DATA_DIR, never in the repo)
+data/
+*.pmtiles
+*.duckdb
+
+# Dependencies, caches, build output
+.venv/
+__pycache__/
+node_modules/
+.wrangler/
+dist/
+
+.DS_Store

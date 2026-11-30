@@ -1,0 +1,173 @@
+# Works Public basemaps: plan
+
+## Context
+
+Works Public needs its own vector basemap for custom mapping projects: MapLibre GL clients, mostly a dark data-viz style, plus z/x/y access from QGIS.
+
+- **Tiles** come from the Protomaps daily planet build. We keep the whole planet at z0–7 and the US (states plus territories, buffered by about 50 km) at z8–15.
+- **Storage** is Cloudflare R2. A small Worker on a custom domain serves the tiles.
+- **Rebuilds** run monthly in GitHub Actions (public repo).
+
+The work happens in phases:
+- **Scaffold**: repo skeleton.
+- **Phase 1**: tile pipeline plus serving. This plan covers it in detail.
+- **Phase 2**: styles and style tooling. Only outlined here; it gets its own plan.
+
+## Decisions made so far
+
+- **Domain is config only.** The deployment hostname is not written anywhere in the repo.
+  - The Worker builds URLs from the incoming request's hostname.
+  - Styles are stored with a `{{BASE_URL}}` placeholder that the Worker fills in.
+  - The custom domain and `ALLOWED_ORIGINS` are set in the Cloudflare dashboard. `wrangler.toml` has `keep_vars = true` so deploys don't wipe them.
+  - CI smoke tests read the host from a GitHub repo variable.
+- **Serving:** Protomaps' stock Cloudflare Worker, wrapped and not forked.
+  - The stock Worker files are copied unchanged, from a pinned upstream commit.
+  - A small router of our own handles `latest.json`, styles and fonts.
+  - Considered and rejected: overwriting the file plus clearing the cache, editing URLs in every style, and Cloudflare redirect rules. Reason: the wrapper keeps all the logic in the repo, in one Worker, with an R2-only CI token.
+- **Access:** an allowlist of websites. Requests with no `Origin` header (QGIS, curl) are allowed.
+- **Retention:** the current build plus the previous one, which open sessions need and which is the rollback. Nothing older.
+- **Local data dir:** `~/Data/@workspublic/basemaps`.
+
+## Public URLs
+
+```
+TILES
+/tiles/protomaps/v4/latest.json                     302 → dated TileJSON          Cache-Control: max-age=300
+/tiles/protomaps/v4/20261201.json                   TileJSON (stock Worker)       immutable, 1 yr
+/tiles/protomaps/v4/20261201/{z}/{x}/{y}.mvt        tiles (stock Worker)          immutable, 1 yr
+
+STYLES (phase 2)
+/styles/dark/v1/style.json                          current v1 release            short (≈5 min)
+/styles/dark/v1/sprite[@2x].{json,png}
+/styles/dark/v1/labels.json                         labels-only variant (later)
+/styles/dark/1.2.0/style.json                       exact release (optional)      immutable
+
+FONTS (phase 2)
+/fonts/{fontstack}/{range}.pbf                                                    long
+```
+
+What each part of the tile path means:
+- `protomaps` is the tileset name, chosen for where the data comes from.
+- `v4` is Protomaps' tile schema major version.
+- `20261201` is the build date.
+
+Styles point at `latest.json`. Styles are versioned with semantic versions, independently of tile builds. If Protomaps ever ships schema v5, it gets a deliberate new `tiles/protomaps/v5/` path and new style major versions.
+
+## R2 layout
+
+The bucket is private and only the Worker reads it.
+
+```
+tiles/protomaps/v4/20261201.pmtiles
+tiles/protomaps/v4/20261101.pmtiles        ← previous build (rollback)
+pointers.json                              {"protomaps/v4": {"latest": "20261201", "previous": "20261101"}}
+styles/…  fonts/…                          (phase 2)
+```
+
+## Worker design (`worker/`)
+
+```
+worker/
+  vendor/protomaps/          stock serverless/cloudflare/src/index.ts + serverless/shared/index.ts, UNMODIFIED
+  vendor/protomaps/UPSTREAM.md   pinned upstream commit + re-copy command
+  src/router.ts              our code: a few dozen lines
+  wrangler.toml              BUCKET binding; PMTILES_PATH="tiles/{name}.pmtiles";
+                             CACHE_CONTROL="public, max-age=31536000, immutable"; keep_vars = true
+  package.json               pmtiles (pinned), wrangler, vitest + @cloudflare/vitest-pool-workers
+```
+
+What the router does:
+1. **`latest.json`:** `/tiles/<set>/<ver>/latest.json` → read `pointers.json` (cached briefly in memory) → 302 to `/tiles/<set>/<ver>/<latest>.json` with `max-age=300`.
+2. **Other `/tiles/**` requests** go to the stock Worker's default export (`.fetch(request, env, ctx)`), but only for builds listed in `pointers.json` (latest or previous). Anything else gets a 404 with a short cache.
+   - The stock Worker caches every response for its global `CACHE_CONTROL`, including 404s. Without this check, a mistyped or not-yet-uploaded build name would be stuck as a 404 for a year.
+3. **`/styles/**` and `/fonts/**`** are served from R2. Cache headers depend on the path, and `{{BASE_URL}}` in `*.json` styles is replaced with the request's origin.
+4. **Website allowlist (CORS):** applied consistently on every route.
+
+## Repo layout (scaffold)
+
+```
+README.md               architecture, URL scheme, phases, one-time Cloudflare/GitHub setup checklist
+mise.toml               pins pmtiles (go-pmtiles), rclone, duckdb, node, pnpm, python, uv
+.gitignore              ignores data, .env, node_modules, .wrangler
+.env.example            DATA_DIR, R2_* variable names (no values)
+regions/
+  build_region.sql      DuckDB spatial: Census boundaries → buffer → union → simplify → split at 180°
+  us.geojson            output, committed (small, reviewed build input, like a config file)
+  dc.geojson            tiny region for local test runs
+pipeline/               uv project; typer CLI `basemaps` (httpx; wraps the pmtiles and rclone commands)
+  src/basemaps/cli.py   latest-build, extract, merge, verify, upload, promote, prune, smoke, build (all steps)
+worker/                 as above
+styles/                 phase 2 placeholder (README only)
+tools/style-lab/        phase 2 placeholder (README only)
+.github/workflows/build-tiles.yml
+```
+
+Data dir stages under `$DATA_DIR`: `00_meta/` (build info, BLAKE3 hashes), `10_extract/`, `20_merged/`, `30_verified/`. In CI, `DATA_DIR` is a folder on the runner.
+
+## Phase 1 steps (each is roughly one commit)
+
+1. **Scaffold.** `git init`, the layout above, `mise.toml`, README (URL scheme plus setup checklist), `.gitignore`.
+2. **Region polygon.**
+   - Write `build_region.sql`. It reads the Census cartographic boundary states file, which includes PR, VI, GU, MP and AS.
+   - Buffer by 50 km in a local projected CRS for each group: CONUS 5070, Alaska 3338, Hawaii and Pacific territories in suitable UTM zones.
+   - Union, simplify, transform to 4326, and clip/split at ±180° for the Aleutians.
+   - Write `us.geojson`, plus the tiny `dc.geojson` for local test runs.
+3. **Find the latest build.**
+   - `latest-build` finds the newest daily v4 build from the maps.protomaps.com/builds listing. We'll confirm its machine-readable endpoint while implementing this step.
+   - It records the URL and BLAKE3 hash in `00_meta/` and fails clearly if the listing format changes.
+4. **Extract and merge.**
+   - `pmtiles extract <remote> --maxzoom=7` for the planet, `pmtiles extract <remote> --region=us.geojson --minzoom=8` for the US, then `pmtiles merge`.
+   - Set `--download-threads` and `--overfetch`.
+   - If `--minzoom=8` is slow on the remote file (the docs say it "may require many more requests"), extract US z0–15 instead and then re-extract z8–15 from that local file.
+5. **Verify.**
+   - `pmtiles verify`, then check the header: zoom range, bounds, tile type and compression.
+   - Check that the metadata `version` major is 4, and fail otherwise.
+   - Spot-check tiles: Paris z5 present, DC z12 present, San Juan z12 present, Mexico City z10 absent.
+6. **Measurement run (gates the remaining steps).**
+   - Run locally with `dc.geojson`.
+   - Then run once in CI from the manual trigger with `dry_run=true`, to measure output size, runtime and peak disk.
+   - If disk is too tight even after freeing runner space, fall back to having the router choose between two archives by zoom level and skip the merge.
+7. **Upload, promote, prune.**
+   - `upload` uses rclone to the R2 S3 endpoint.
+   - `promote` rewrites `pointers.json`: latest becomes the new build and previous becomes the old latest. It runs only after the uploaded file's size and hash are confirmed.
+   - `prune` deletes any `tiles/**.pmtiles` that `pointers.json` doesn't list.
+8. **Worker.**
+   - Copy the stock files into `vendor/`, then write `router.ts` and unit tests (vitest, with a tiny test PMTiles file in a simulated R2 bucket).
+   - Deploy with `wrangler`.
+   - One-time manual setup: attach the custom domain and set `ALLOWED_ORIGINS` in the dashboard.
+9. **GitHub Actions** (`build-tiles.yml`).
+   - Triggers: `schedule` (monthly, `0 6 2 * *`) and `workflow_dispatch` (inputs: `build_date`, `dry_run`). It never runs on `pull_request`.
+   - Settings: `concurrency`, 360-minute timeout, a free-disk-space step, `jdx/mise-action`, `df -h` logged after each stage, and third-party actions pinned to exact commits.
+   - Secrets: an R2 token limited to this bucket (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`). Repo variables: `R2_BUCKET`, `BASEMAPS_HOST`.
+   - Keepalive: an API-based step so GitHub doesn't disable the schedule after 60 days without activity.
+   - Writes a summary to `$GITHUB_STEP_SUMMARY`.
+   - Ends with `basemaps smoke` against the live host.
+10. **README checklist for one-time setup:**
+    - Cloudflare: R2 bucket, bucket-limited API token, custom domain on the Worker, `ALLOWED_ORIGINS`.
+    - GitHub: secrets and variables, then the first manual run.
+
+## Phase 2 (outline only; planned later)
+
+- `styles/`: a TypeScript generator built on `@protomaps/basemaps`, starting from `namedFlavor("black")` with flavor color overrides and patches to specific layers by id.
+  - Output: `dist/dark/v1/{style.json, sprite*}` with the `{{BASE_URL}}` placeholder, published to R2 `styles/`.
+  - A stable layer id marks where data layers go (between basemap and labels), and there's a labels-only variant.
+  - Confirm the package version is compatible with the v4 tile schema.
+- Fonts: self-host the basemaps-assets fonts under R2 `fonts/`.
+- `tools/style-lab/`: Vue + TS + Tailwind + pnpm + MapLibre.
+  - Swipe or side-by-side comparison; load styles by URL or JSON config.
+  - Live reload from the generator, and sample data overlays to judge contrast.
+
+## Verification (Phase 1 end-to-end)
+
+- **Local:**
+  - `mise install` → `uv run basemaps build --region regions/dc.geojson`, then check the output with `pmtiles show` and `pmtiles serve`.
+  - `pnpm test` in `worker/` (router: redirect, missing or malformed pointer, unknown build → short-cached 404, cache headers, CORS allow/deny/no-Origin).
+  - `wrangler dev` against a simulated R2 bucket.
+- **CI dry run:** manual trigger with `dry_run=true`, then review sizes and peak disk in the step summary.
+- **CI full run:** `basemaps smoke` checks the following.
+  - `latest.json` → 302 to the dated TileJSON, which is valid TileJSON with dated tile URLs.
+  - A DC z12 tile returns 200, and a repeat request shows `Cf-Cache-Status: HIT`.
+  - A Mexico City z10 tile comes back empty.
+  - A request from a non-allowlisted `Origin` gets no CORS header.
+- **Rollback drill:** swap latest and previous in `pointers.json`, and confirm `latest.json` follows within about 5 minutes.
+- **QGIS check:** add `latest.json` as a vector tile source and confirm QGIS follows the redirect. If it doesn't, document the dated TileJSON URL for QGIS use.

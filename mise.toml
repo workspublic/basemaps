@@ -1,0 +1,12 @@
+[tools]
+"github:protomaps/go-pmtiles" = "1.31.2"
+rclone = "1.76.0"
+duckdb = "2.0.1"
+node = "26.13.1"
+pnpm = "12.23.0"
+python = "3.15.2"
+uv = "0.13.10"
+
+[env]
+# Loads DATA_DIR and other local settings. Ignored if the file doesn't exist.
+_.file = ".env"
