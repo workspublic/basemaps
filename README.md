@@ -67,7 +67,7 @@ gh workflow run build-tiles.yml -f region=dc          # quick test
 gh workflow run build-tiles.yml -f region=us-buffered  # full build
 ```
 
-It builds and verifies but publishes nothing, and needs no secrets. The run's summary page shows file sizes and disk usage.
+It builds and verifies but publishes nothing, and needs no secrets. The run's summary page shows file sizes and disk usage. A full US build takes about 6 minutes and produces an 18 GB file.
 
 ## One-time deployment setup
 

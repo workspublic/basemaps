@@ -129,9 +129,9 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - Spot-check tiles and a minimum file size, listed per region in `regions/<name>.checks.json`.
    - A passing file is hard-linked into `30_verified/`. `upload` reads only from there.
 6. **Measurement run (gates the remaining steps).**
-   - Run locally with `dc.geojson`.
-   - Then run once in CI from the manual trigger with `dry_run=true`, to measure output size, runtime and peak disk.
-   - If disk is too tight even after freeing runner space, fall back to having the router choose between two archives by zoom level and skip the merge.
+   - Done (build 20261130, `ubuntu-24.04`, nothing uploaded). The full US job took 6.4 minutes: extract 4.2, merge 2.0, verify a few seconds.
+   - Merged file: 18.1 GB. Peak disk use: about 34 GB, with 85 GB free at the start, so no cleanup was needed and the two-archive fallback is dropped. The workflow only cleans up if less than 60 GB is free.
+   - pmtiles progress bars made a 14,000-line log; quiet them in CI when the workflow is finished in step 9.
 7. **Upload, promote, prune.**
    - `upload` uses rclone to the R2 S3 endpoint.
    - `promote` rewrites `pointers.json`: latest becomes the new build and previous becomes the old latest. It runs only after the uploaded file's size and hash are confirmed.
