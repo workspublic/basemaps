@@ -1,0 +1,14 @@
+{
+  "min_size_mb": 150,
+  "tiles": [
+    {"name": "Washington DC", "lon": -77.036, "lat": 38.9, "zoom": 0, "present": true},
+    {"name": "Washington DC", "lon": -77.036, "lat": 38.9, "zoom": 8, "present": true},
+    {"name": "Washington DC", "lon": -77.036, "lat": 38.9, "zoom": 12, "present": true},
+    {"name": "Washington DC", "lon": -77.036, "lat": 38.9, "zoom": 15, "present": true},
+    {"name": "Paris", "lon": 2.35, "lat": 48.86, "zoom": 5, "present": true},
+    {"name": "Tokyo", "lon": 139.69, "lat": 35.69, "zoom": 7, "present": true},
+    {"name": "Paris", "lon": 2.35, "lat": 48.86, "zoom": 8, "present": false},
+    {"name": "Mexico City", "lon": -99.13, "lat": 19.43, "zoom": 10, "present": false},
+    {"name": "San Juan", "lon": -66.11, "lat": 18.47, "zoom": 12, "present": false}
+  ]
+}

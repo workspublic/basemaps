@@ -6,6 +6,7 @@ from typing import Annotated, NoReturn
 import typer
 
 from basemaps import tiles
+from basemaps import verify as verification
 from basemaps.builds import BuildError, find_build, load_build, save_build
 from basemaps.config import ConfigError, data_dir
 
@@ -78,9 +79,14 @@ def merge(region: RegionOption = tiles.DEFAULT_REGION) -> None:
 
 
 @app.command()
-def verify() -> None:
+def verify(region: RegionOption = tiles.DEFAULT_REGION) -> None:
     """Check the merged archive before publishing."""
-    _not_implemented("verify")
+    try:
+        directory = data_dir()
+        path = verification.verify(directory, load_build(directory), region)
+    except (BuildError, ConfigError, tiles.TileError) as error:
+        _fail(error)
+    typer.echo(f"Passed: {path}")
 
 
 @app.command()

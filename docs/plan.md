@@ -124,9 +124,10 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - If `--minzoom=8` is slow on the remote file (the docs say it "may require many more requests"), extract US z0–15 instead and then re-extract z8–15 from that local file.
    - Done. Files are named by build date and region (e.g. `20_merged/YYYYMMDD-us-buffered.pmtiles`) so a test build can't be mistaken for the real one. `upload` should only accept the `us-buffered` build.
 5. **Verify.**
-   - `pmtiles verify`, then check the header: zoom range, bounds, tile type and compression.
-   - Check that the metadata `version` major is 4, and fail otherwise.
-   - Spot-check tiles: Paris z5 present, DC z12 present, San Juan z12 present, Mexico City z10 absent.
+   - `pmtiles verify`, then check the header: zoom range, global bounds, tile type and compression.
+   - Check that the metadata `version` major is 4 and matches the chosen build, and that OpenStreetMap is credited.
+   - Spot-check tiles and a minimum file size, listed per region in `regions/<name>.checks.json`.
+   - A passing file is hard-linked into `30_verified/`. `upload` reads only from there.
 6. **Measurement run (gates the remaining steps).**
    - Run locally with `dc.geojson`.
    - Then run once in CI from the manual trigger with `dry_run=true`, to measure output size, runtime and peak disk.
@@ -157,7 +158,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
   - A stable layer id marks where data layers go (between basemap and labels), and there's a labels-only variant.
   - Confirm the package version is compatible with the v4 tile schema.
 - Fonts: self-host the basemaps-assets fonts under R2 `fonts/`.
-  - The tiles' metadata names an encoded Devanagari font (`pgf:devanagari`: NotoSansDevanagari-Regular, version 1), so the self-hosted fonts need to include it.
+  - Labels use `name:en`, falling back to `name`, instead of the stock two-script label formula. This is a style-only override, so the encoded Devanagari font (`pgf:devanagari` in the tile metadata) is never requested and need not be hosted. Check how places with a non-Latin `name` and no `name:en` render.
 - `tools/style-lab/`: Vue + TS + Tailwind + pnpm + MapLibre.
   - Swipe or side-by-side comparison; load styles by URL or JSON config.
   - Live reload from the generator, and sample data overlays to judge contrast.

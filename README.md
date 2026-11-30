@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 in progress. The extraction regions are built, and `latest-build`, `extract` and `merge` work; the other pipeline commands are still stubs. See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 in progress. The extraction regions are built, and `latest-build`, `extract`, `merge` and `verify` work; the other pipeline commands are still stubs. See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -53,6 +53,7 @@ A DC-only build downloads about 200 MB (nearly all of it the low-zoom planet) an
 uv run --project pipeline basemaps latest-build
 uv run --project pipeline basemaps extract --region regions/dc.geojson
 uv run --project pipeline basemaps merge --region regions/dc.geojson
+uv run --project pipeline basemaps verify --region regions/dc.geojson
 ```
 
 Leave off `--region` to build the full U.S. region (about 18 GB).

@@ -34,6 +34,7 @@ class Outputs:
     world: Path
     region: Path
     merged: Path
+    verified: Path
 
 
 def outputs(data_dir: Path, build: Build, region: Path) -> Outputs:
@@ -43,6 +44,7 @@ def outputs(data_dir: Path, build: Build, region: Path) -> Outputs:
         region=extract_dir
         / f"{build.date}-{region.stem}-z{WORLD_MAX_ZOOM + 1}-{SOURCE_MAX_ZOOM}.pmtiles",
         merged=data_dir / "20_merged" / f"{build.date}-{region.stem}.pmtiles",
+        verified=data_dir / "30_verified" / f"{build.date}-{region.stem}.pmtiles",
     )
 
 
@@ -107,6 +109,7 @@ def merge(data_dir: Path, build: Build, region: Path) -> Outputs:
     if missing:
         names = ", ".join(p.name for p in missing)
         raise TileError(f"Missing {names}; run `extract` with the same region first")
+    files.verified.unlink(missing_ok=True)  # it was a pass for the old file
     print("Merging...", flush=True)
     _write_atomically(files.merged, "merge", str(files.world), str(files.region))
     return files
