@@ -87,8 +87,12 @@ GitHub:
 ## To-do
 
 - [ ] Draft a maintenance plan: anticipate what upkeep this project will need over time
-- [ ] Add a license
+- [x] Add a license
 
 ## Attribution
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Basemap schema and builds by [Protomaps](https://protomaps.com).
+
+## License
+
+The code in this repo is [MIT](LICENSE) licensed. That doesn't cover the map data in the tiles it builds, which comes from OpenStreetMap under the [ODbL](https://www.openstreetmap.org/copyright).
