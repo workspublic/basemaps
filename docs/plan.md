@@ -142,6 +142,12 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - `upload` uses rclone to the R2 S3 endpoint.
    - `promote` rewrites `pointers.json`: latest becomes the new build and previous becomes the old latest. It runs only after the uploaded file's size and hash are confirmed.
    - `prune` deletes any `tiles/**.pmtiles` that `pointers.json` doesn't list.
+   - Done, with these differences:
+     - `prune` works on one tileset at a time, and keeps anything newer than latest (uploaded, not yet promoted). It refuses to run if latest is missing from the bucket.
+     - Only the `us-buffered` region publishes to `protomaps`. Other regions get `protomaps-<name>`, so uploads can be tried with a DC build.
+     - Added `rollback`, which swaps latest and previous. `promote` refuses to move latest to an older date.
+     - `upload` never overwrites a live build with different content, because its URLs are cached as immutable.
+     - The hash check compares MD5: the one rclone stores with the object against the local file's. Each uploaded part is also checked in transit.
 8. **Worker.**
    - Copy the stock files into `vendor/`, then write `router.ts` and unit tests (vitest, with a tiny test PMTiles file in a simulated R2 bucket).
    - Deploy with `wrangler`.
@@ -157,7 +163,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
     - Cron `0 6 2 * *` (UTC). It dispatches `build-tiles.yml` on `main`, passing `region=us-buffered` (the workflow's default is `dc`) and `dry_run=false`. A failed request throws, so it shows in the Worker's logs.
     - Token: a fine-grained personal access token limited to this repo with Actions read and write, stored as a Worker secret. 366-day expiry.
     - Alert: fires when no build has been published for about 35 days, whatever the cause (lapsed token, failed build, upstream change, broken trigger). It must not depend on the GitHub token or the trigger Worker.
-    - Proposed delivery (to confirm): a Healthchecks.io check that the workflow pings after a successful `promote`; it emails when the ping doesn't arrive. The ping URL is a GitHub secret. Confirm what the email can say by sending a test alert.
+    - Delivery: a Healthchecks.io check that the workflow pings after a successful `promote`; it emails when the ping doesn't arrive. The ping URL is a GitHub secret. Confirm what the email can say by sending a test alert.
     - `docs/runbook.md`: what to do when the alert fires, including how to find the cause, renew the token and start a build by hand. The alert points to it.
     - Test: force one alert, and start one build from the cron handler.
 11. **README checklist for one-time setup:**

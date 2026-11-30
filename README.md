@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 in progress. The extraction regions are built, and `latest-build`, `extract`, `merge`, `verify` and `build` work; publishing is not implemented yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 in progress. The extraction regions are built, and the CLI can build, verify and publish; the Worker and automated publishing are not built yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -59,6 +59,20 @@ uv run --project pipeline basemaps verify --region regions/dc.geojson
 
 Leave off `--region` to build the full U.S. region (about 18 GB).
 
+## Publishing
+
+These need the `R2_*` values in `.env`. Run them after a build has passed `verify`:
+
+```sh
+uv run --project pipeline basemaps upload            # copy to R2; not live yet
+uv run --project pipeline basemaps promote           # make it latest; the old latest becomes previous
+uv run --project pipeline basemaps prune --dry-run   # list old builds
+uv run --project pipeline basemaps prune             # delete them
+uv run --project pipeline basemaps rollback          # swap latest and previous
+```
+
+Each takes `--region`. Only the default `us-buffered` region publishes to the `protomaps` tileset. Any other region gets its own (`--region regions/dc.geojson` goes to `protomaps-dc`), so a DC build is a safe, small trial.
+
 ## Build on GitHub
 
 Run the **Build tiles** workflow from the Actions tab, or:
@@ -74,8 +88,8 @@ It builds and verifies but publishes nothing, and needs no secrets. The run's su
 
 Cloudflare:
 
-- [ ] Create the R2 bucket (no public access)
-- [ ] Create an R2 API token limited to that bucket
+- [x] Create the R2 bucket (Standard storage class, automatic location, no public access)
+- [x] Create an R2 account API token: Object Read & Write, applied to that bucket only
 - [ ] Deploy the Worker and attach a custom domain
 - [ ] Set `ALLOWED_ORIGINS` on the Worker in the dashboard
 - [ ] Deploy the trigger Worker and give it its GitHub token

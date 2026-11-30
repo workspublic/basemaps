@@ -5,10 +5,10 @@ from typing import Annotated, NoReturn
 
 import typer
 
-from basemaps import tiles
+from basemaps import publish, tiles
 from basemaps import verify as verification
 from basemaps.builds import BuildError, find_build, load_build, save_build
-from basemaps.config import ConfigError, data_dir
+from basemaps.config import ConfigError, data_dir, r2_settings
 
 app = typer.Typer(no_args_is_help=True, help="Build and publish PMTiles basemaps.")
 
@@ -89,22 +89,76 @@ def verify(region: RegionOption = tiles.DEFAULT_REGION) -> None:
     typer.echo(f"Passed: {path}")
 
 
-@app.command()
-def upload() -> None:
-    """Upload the archive to R2."""
-    _not_implemented("upload")
+def _verified(region: Path) -> tuple[Path, str]:
+    """The verified archive for the recorded build, and its date."""
+    directory = data_dir()
+    chosen = load_build(directory)
+    return tiles.outputs(directory, chosen, region).verified, chosen.date
+
+
+def _describe(name: str, entry: dict[str, str]) -> str:
+    previous = entry.get("previous", "none")
+    return f"{publish.pointer_name(name)}: latest {entry['latest']}, previous {previous}"
+
+
+_PUBLISH_ERRORS = (BuildError, ConfigError, publish.PublishError)
 
 
 @app.command()
-def promote() -> None:
-    """Point `latest` at an uploaded build."""
-    _not_implemented("promote")
+def upload(region: RegionOption = tiles.DEFAULT_REGION) -> None:
+    """Upload the verified archive to R2. Does not make it live."""
+    name = publish.tileset(region)
+    try:
+        remote = publish.r2_remote(r2_settings())
+        source, date = _verified(region)
+        uploaded = publish.upload(remote, source, name, date)
+    except _PUBLISH_ERRORS as error:
+        _fail(error)
+    state = "Uploaded" if uploaded else "Already uploaded:"
+    typer.echo(f"{state} {publish.prefix(name)}/{date}.pmtiles")
 
 
 @app.command()
-def prune() -> None:
-    """Delete builds other than latest and previous."""
-    _not_implemented("prune")
+def promote(region: RegionOption = tiles.DEFAULT_REGION) -> None:
+    """Point `latest` at the uploaded build."""
+    name = publish.tileset(region)
+    try:
+        remote = publish.r2_remote(r2_settings())
+        source, date = _verified(region)
+        entry = publish.promote(remote, source, name, date)
+    except _PUBLISH_ERRORS as error:
+        _fail(error)
+    typer.echo(_describe(name, entry))
+
+
+@app.command()
+def rollback(region: RegionOption = tiles.DEFAULT_REGION) -> None:
+    """Swap `latest` and `previous`."""
+    name = publish.tileset(region)
+    try:
+        entry = publish.rollback(publish.r2_remote(r2_settings()), name)
+    except _PUBLISH_ERRORS as error:
+        _fail(error)
+    typer.echo(_describe(name, entry))
+
+
+@app.command()
+def prune(
+    region: RegionOption = tiles.DEFAULT_REGION,
+    dry_run: Annotated[
+        bool, typer.Option(help="List what would be deleted, without deleting.")
+    ] = False,
+) -> None:
+    """Delete builds older than latest, except previous."""
+    name = publish.tileset(region)
+    try:
+        keys = publish.prune(publish.r2_remote(r2_settings()), name, dry_run)
+    except _PUBLISH_ERRORS as error:
+        _fail(error)
+    for key in keys:
+        typer.echo(f"{'Would delete' if dry_run else 'Deleted'} {key}")
+    if not keys:
+        typer.echo("Nothing to delete")
 
 
 @app.command()
@@ -121,7 +175,7 @@ def build(
     ] = None,
     region: RegionOption = tiles.DEFAULT_REGION,
 ) -> None:
-    """Find, extract, merge and verify. Publishing is not implemented yet."""
+    """Find, extract, merge and verify. Publishes nothing."""
     try:
         directory = data_dir()
         chosen = find_build(date)
