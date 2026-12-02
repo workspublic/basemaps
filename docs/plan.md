@@ -176,12 +176,13 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
      - First production publish (US, 2026-12-02, build 20261202): passed in 19 minutes. Extract 10.6 min (4.2 on the earlier run, so upstream speed varies), merge 2.5, upload 4.0 (18.1 GB in parts at about 200 MiB/s), promote 1.2 (mostly hashing the local file), smoke a few seconds. Peak disk use about 35 GB.
 10. **Monthly trigger and alert.**
     - `trigger/`: a separate Worker from the one serving tiles, so the public-facing Worker never holds a GitHub token. It has only a `scheduled` handler and no public route.
-    - Cron `0 6 2 * *` (UTC). It dispatches `build-tiles.yml` on `main`, passing `region=us` (the workflow's default is `dc`) and `dry_run=false`. A failed request throws, so it shows in the Worker's logs.
+    - Cron `0 12 1 * *` (noon UTC on the 1st, about 3 hours after Protomaps uploads that day's build, so builds are dated the 1st). It dispatches `build-tiles.yml` on `main`, passing `region=us` (the workflow's default is `dc`) and `dry_run=false`. A failed request throws, so it shows in the Worker's logs.
     - Token: a fine-grained personal access token limited to this repo with Actions read and write, stored as a Worker secret. 366-day expiry.
-    - Alert: fires when no build has been published for about 35 days, whatever the cause (lapsed token, failed build, upstream change, broken trigger). It must not depend on the GitHub token or the trigger Worker.
-    - Delivery: a Healthchecks.io check that the workflow pings after a successful `promote`; it emails when the ping doesn't arrive. The ping URL is a GitHub secret. Confirm what the email can say by sending a test alert.
+    - Alert: fires when no US build has been published by the 3rd of the month, whatever the cause (lapsed token, failed build, upstream change, broken trigger), or at once when a publishing run fails. It must not depend on the GitHub token or the trigger Worker.
+    - Delivery: a Healthchecks.io check on a cron schedule (`0 12 1 * *`, 2-day grace). The workflow pings it after a successful US publish, and pings `/fail` when one fails; it emails when the ping is late or failed. The ping URL is a GitHub secret. Confirm what the email can say by sending a test alert.
     - `docs/runbook.md`: what to do when the alert fires, including how to find the cause, renew the token and start a build by hand. The alert points to it.
     - Test: force one alert, and start one build from the cron handler.
+    - Written, not yet deployed. The trigger retries GitHub outages and network errors 3 times, 30 s apart, but fails at once on a client error such as an expired token. A US publish now requires `HEALTHCHECKS_PING_URL` and fails fast without it.
 11. **README checklist for one-time setup:**
     - Cloudflare: R2 bucket, bucket-limited API token, Worker deploy, trigger Worker and its token secret.
     - GitHub: the trigger's token, secrets and variables, then the first manual run.

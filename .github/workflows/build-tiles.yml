@@ -49,9 +49,12 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ vars.R2_BUCKET }}
           BASEMAPS_HOST: ${{ vars.BASEMAPS_HOST }}
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
         run: |
           missing=""
-          for name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET BASEMAPS_HOST; do
+          required="R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET BASEMAPS_HOST"
+          [ "$REGION" != regions/us.geojson ] || required="$required HEALTHCHECKS_PING_URL"
+          for name in $required; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -125,6 +128,20 @@ jobs:
         if: ${{ !inputs.dry_run }}
         env: *r2
         run: $BASEMAPS prune --region "$REGION"
+
+      # The missed-build alert (Healthchecks.io) expects this monthly. Only the
+      # real basemap counts; a DC test publish says nothing about it.
+      - name: Tell the alert the basemap was published
+        if: ${{ !inputs.dry_run && inputs.region == 'us' }}
+        env:
+          PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+        run: curl -fsS -m 10 --retry 5 -o /dev/null "$PING_URL"
+
+      - name: Tell the alert publishing failed
+        if: ${{ failure() && !inputs.dry_run && inputs.region == 'us' }}
+        env:
+          PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+        run: curl -fsS -m 10 --retry 5 -o /dev/null "$PING_URL/fail"
 
       - name: Summary
         if: always()

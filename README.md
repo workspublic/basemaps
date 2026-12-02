@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 in progress. The extraction regions are built, the CLI can build, verify and publish, the Worker is deployed, and the workflow can publish when run by hand; the monthly trigger and alert are not built yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 in progress. The extraction regions are built, the CLI can build, verify and publish, the Worker is deployed, and the workflow publishes. The monthly trigger and missed-build alert are written but not yet set up. When something goes wrong, see the [runbook](docs/runbook.md). See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -41,7 +41,7 @@ The DC test build is at the same paths with `protomaps-dc` in place of `protomap
 | `pipeline/` | Python CLI that builds and publishes the tiles |
 | `regions/` | Extraction region polygons |
 | `worker/` | Cloudflare Worker ([how it works and how to deploy](worker/README.md)) |
-| `trigger/` | Cron Worker that starts the monthly build (not built yet) |
+| `trigger/` | Cron Worker that starts the monthly build ([setup](trigger/README.md)) |
 | `styles/` | Style generator (phase 2) |
 | `tools/style-lab/` | Visual style iteration tool (phase 2) |
 
@@ -92,7 +92,7 @@ gh workflow run build-tiles.yml -f region=dc -f dry_run=false  # publish to prot
 gh workflow run build-tiles.yml -f region=us -f dry_run=false  # publish the real basemap
 ```
 
-Manual runs are dry runs unless `dry_run=false`: they build and verify, and need no secrets. A publishing run then uploads, promotes, smoke-tests the live site, and prunes old builds. Smoke tests run before pruning, so a failure leaves every build in place for `rollback`.
+Manual runs are dry runs unless `dry_run=false`: they build and verify, and need no secrets. A publishing run then uploads, promotes, smoke-tests the live site, and prunes old builds; a `us` run also reports to the missed-build alert. Smoke tests run before pruning, so a failure leaves every build in place for `rollback`.
 
 The run's summary page shows what was published, file sizes and disk usage. A full US build takes 6 to 11 minutes and produces an 18 GB file; publishing it adds about 6 minutes.
 
@@ -103,7 +103,7 @@ Cloudflare:
 - [x] Create the R2 bucket (Standard storage class, automatic location, no public access)
 - [x] Create an R2 account API token: Object Read & Write, applied to that bucket only
 - [x] Deploy the Worker on the custom domain ([steps](worker/README.md#deploy))
-- [ ] Deploy the trigger Worker and give it its GitHub token
+- [ ] Deploy the trigger Worker and give it its GitHub token ([steps](trigger/README.md))
 
 GitHub:
 
@@ -114,11 +114,17 @@ GitHub:
   gh variable set BASEMAPS_HOST --body basemaps.workspublic.co
   ```
 - [ ] Run the build workflow manually once
-- [ ] Create a fine-grained token for the trigger (this repo only, Actions read and write)
+- [ ] Create a fine-grained token for the trigger ([settings](trigger/README.md#token)) and set a reminder before it expires
 
 Alerting:
 
-- [ ] Set up the "no recent build" alert and send a test
+- [ ] Create a free [Healthchecks.io](https://healthchecks.io) account and add a check:
+  - Name: `basemaps monthly publish`
+  - Schedule: **Cron** `0 12 1 * *`, time zone UTC, grace time **2 days**
+  - Description: a link to [docs/runbook.md](docs/runbook.md), so the alert email points to it
+- [ ] Add its ping URL as a GitHub secret: `gh secret set HEALTHCHECKS_PING_URL` (paste it)
+- [ ] Ping it once by hand (`curl <ping URL>`). A new check never alerts until its first ping
+- [ ] Send a test notification from its email integration
 
 ## To-do
 
