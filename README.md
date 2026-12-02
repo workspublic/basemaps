@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 in progress. The extraction regions are built, the CLI can build, verify and publish, the Worker is deployed, and the workflow publishes. The monthly trigger and missed-build alert are written but not yet set up. When something goes wrong, see the [runbook](docs/runbook.md). See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 (tiles) is done and live; the first unattended monthly build runs on January 1, 2027. Phase 2 (styles) is next. When something goes wrong, see the [runbook](docs/runbook.md). See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -103,27 +103,27 @@ Cloudflare:
 - [x] Create the R2 bucket (Standard storage class, automatic location, no public access)
 - [x] Create an R2 account API token: Object Read & Write, applied to that bucket only
 - [x] Deploy the Worker on the custom domain ([steps](worker/README.md#deploy))
-- [ ] Deploy the trigger Worker and give it its GitHub token ([steps](trigger/README.md))
+- [x] Deploy the trigger Worker and give it its GitHub token ([steps](trigger/README.md))
 
 GitHub:
 
-- [ ] Add secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and variables `R2_BUCKET`, `BASEMAPS_HOST`. From the repo root, with `.env` loaded (zsh):
+- [x] Add secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and variables `R2_BUCKET`, `BASEMAPS_HOST`. From the repo root, with `.env` loaded (zsh):
   ```sh
   for name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do printf %s "${(P)name}" | gh secret set "$name"; done
   gh variable set R2_BUCKET --body basemaps
   gh variable set BASEMAPS_HOST --body basemaps.workspublic.co
   ```
-- [ ] Run the build workflow manually once
-- [ ] Create a fine-grained token for the trigger ([settings](trigger/README.md#token)) and set a reminder before it expires
+- [x] Run the build workflow manually once (first US publish: 2026-12-02)
+- [x] Create a fine-grained token for the trigger ([settings](trigger/README.md#token)) and set a reminder before it expires (current token: December 3, 2027)
 
 Alerting:
 
-- [ ] Create a free [Healthchecks.io](https://healthchecks.io) account and add a check:
+- [x] Create a free [Healthchecks.io](https://healthchecks.io) account and add a check:
   - Name: `basemaps monthly publish`
   - Schedule: **Cron** `0 12 1 * *`, time zone UTC, grace time **2 days**
   - Description: a link to [docs/runbook.md](docs/runbook.md), so the alert email points to it
-- [ ] Add its ping URL as a GitHub secret: `gh secret set HEALTHCHECKS_PING_URL` (paste it)
-- [ ] Test it: `curl <ping URL>/fail` should email you an alert, then `curl <ping URL>` marks it healthy again. That second ping also matters: a new check never alerts until it has been pinged
+- [x] Add its ping URL as a GitHub secret: `gh secret set HEALTHCHECKS_PING_URL` (paste it)
+- [x] Test it: `curl <ping URL>/fail` should email you an alert, then `curl <ping URL>` marks it healthy again. That second ping also matters: a new check never alerts until it has been pinged
 
 ## To-do
 

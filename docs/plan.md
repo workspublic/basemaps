@@ -182,7 +182,8 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
     - Delivery: a Healthchecks.io check on a cron schedule (`0 12 1 * *`, 2-day grace). The workflow pings it after a successful US publish, and pings `/fail` when one fails; it emails when the ping is late or failed. The ping URL is a GitHub secret. Confirm what the email can say by sending a test alert.
     - `docs/runbook.md`: what to do when the alert fires, including how to find the cause, renew the token and start a build by hand. The alert points to it.
     - Test: force one alert, and start one build from the cron handler.
-    - Written, not yet deployed. The trigger retries GitHub outages and network errors 3 times, 30 s apart, but fails at once on a client error such as an expired token. A US publish now requires `HEALTHCHECKS_PING_URL` and fails fast without it.
+    - Deployed 2026-12-02. A local run of the cron handler with the real token started a DC dry run on GitHub, which passed with the publishing and alert steps skipped. A forced `/fail` ping produced the alert email. The token expires December 3, 2027.
+    - Details: The trigger retries GitHub outages and network errors 3 times, 30 s apart, but fails at once on a client error such as an expired token. A US publish now requires `HEALTHCHECKS_PING_URL` and fails fast without it.
 11. **README checklist for one-time setup:**
     - Cloudflare: R2 bucket, bucket-limited API token, Worker deploy, trigger Worker and its token secret.
     - GitHub: the trigger's token, secrets and variables, then the first manual run.
