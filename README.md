@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 (tiles) is done and live; the first unattended monthly build runs on January 1, 2027. Phase 2 (styles) is next. When something goes wrong, see the [runbook](docs/runbook.md). See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 (tiles) is done and live; the first unattended monthly build runs on January 1, 2027. Phase 2 (styles) is next. For routine upkeep, see [maintenance](docs/maintenance.md); when something goes wrong, the [runbook](docs/runbook.md). See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -135,7 +135,7 @@ Alerting:
 
 ## To-do
 
-- [ ] Draft a maintenance plan: anticipate what upkeep this project will need over time (including yearly renewal of the trigger's GitHub token, and watching Worker requests against the Free plan's 100,000 a day)
+- [x] Draft a maintenance plan: [docs/maintenance.md](docs/maintenance.md)
 - [x] Keep a log of past builds in R2
 - [x] Add a license
 
