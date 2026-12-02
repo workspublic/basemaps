@@ -92,7 +92,7 @@ gh workflow run build-tiles.yml -f region=us -f dry_run=false  # publish the rea
 
 Manual runs are dry runs unless `dry_run=false`: they build and verify, and need no secrets. A publishing run then uploads, promotes, smoke-tests the live site, and prunes old builds. Smoke tests run before pruning, so a failure leaves every build in place for `rollback`.
 
-The run's summary page shows what was published, file sizes and disk usage. A full US build takes about 6 minutes and produces an 18 GB file.
+The run's summary page shows what was published, file sizes and disk usage. A full US build takes 6 to 11 minutes and produces an 18 GB file; publishing it adds about 6 minutes.
 
 ## One-time deployment setup
 

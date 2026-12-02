@@ -173,6 +173,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
      - `smoke` waits up to 150 s for `latest.json` to point at the new build (the Worker caches pointers for a minute), then checks the TileJSON, every tile in the region's checks file, a `latest/` tile, an edge cache hit, CORS and an unlisted build's 404. It passed against the live DC build.
      - Progress bars: `pmtiles --quiet` also hides error messages, so without a terminal the pipeline shows one progress line a minute instead.
      - First publishing run (DC, 2026-12-02): about 1 minute; promoted 20261202 with 20261130 as previous, smoke passed. The log was 505 lines, down from 14,000. It showed `run` steps lacked `pipefail`, now set with an explicit `shell: bash`.
+     - First production publish (US, 2026-12-02, build 20261202): passed in 19 minutes. Extract 10.6 min (4.2 on the earlier run, so upstream speed varies), merge 2.5, upload 4.0 (18.1 GB in parts at about 200 MiB/s), promote 1.2 (mostly hashing the local file), smoke a few seconds. Peak disk use about 35 GB.
 10. **Monthly trigger and alert.**
     - `trigger/`: a separate Worker from the one serving tiles, so the public-facing Worker never holds a GitHub token. It has only a `scheduled` handler and no public route.
     - Cron `0 6 2 * *` (UTC). It dispatches `build-tiles.yml` on `main`, passing `region=us` (the workflow's default is `dc`) and `dry_run=false`. A failed request throws, so it shows in the Worker's logs.
