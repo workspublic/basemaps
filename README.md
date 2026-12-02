@@ -18,10 +18,10 @@ All under `https://basemaps.workspublic.co`:
 
 | Path | What it is | Cached for |
 | --- | --- | --- |
-| `/tiles/protomaps/v4/latest.json` | Redirects to the current build's TileJSON | 5 minutes |
-| `/tiles/protomaps/v4/latest/{z}/{x}/{y}.mvt` | The current build's tiles at a fixed address | 1 day |
-| `/tiles/protomaps/v4/YYYYMMDD.json` | TileJSON for one build | 1 year |
-| `/tiles/protomaps/v4/YYYYMMDD/{z}/{x}/{y}.mvt` | One build's tiles | 1 year |
+| `/tiles/protomaps-us/v4/latest.json` | Redirects to the current build's TileJSON | 5 minutes |
+| `/tiles/protomaps-us/v4/latest/{z}/{x}/{y}.mvt` | The current build's tiles at a fixed address | 1 day |
+| `/tiles/protomaps-us/v4/YYYYMMDD.json` | TileJSON for one build | 1 year |
+| `/tiles/protomaps-us/v4/YYYYMMDD/{z}/{x}/{y}.mvt` | One build's tiles | 1 year |
 | `/styles/dark/v1/style.json` | MapLibre style (phase 2) | 5 minutes |
 | `/fonts/{fontstack}/{range}.pbf` | Glyphs (phase 2) | 30 days |
 
@@ -32,7 +32,7 @@ All under `https://basemaps.workspublic.co`:
 
 Tiles stop at zoom 15 because the Protomaps data does. Zoom 15 tiles hold every feature, with positions precise to about 0.3 m, so clients can zoom in to about 20 without losing detail.
 
-The DC test build is at the same paths with `protomaps-dc` in place of `protomaps`.
+The DC test build is at the same paths with `protomaps-dc` in place of `protomaps-us`.
 
 ## Layout
 
@@ -80,7 +80,7 @@ uv run --project pipeline basemaps rollback          # swap latest and previous
 uv run --project pipeline basemaps smoke             # check the live site (needs BASEMAPS_HOST)
 ```
 
-Each takes `--region`. Only the default `us` region publishes to the `protomaps` tileset. Any other region gets its own (`--region regions/dc.geojson` goes to `protomaps-dc`), so a DC build is a safe, small trial.
+Each takes `--region` and publishes to that region's tileset: the default `us` region to `protomaps-us`, and `--region regions/dc.geojson` to `protomaps-dc`, which makes a DC build a safe, small trial.
 
 ## Build on GitHub
 

@@ -37,10 +37,10 @@ The work happens in phases:
 
 ```
 TILES
-/tiles/protomaps/v4/latest.json                     302 → dated TileJSON          Cache-Control: max-age=300
-/tiles/protomaps/v4/latest/{z}/{x}/{y}.mvt          latest build's tiles          max-age=86400 (for QGIS)
-/tiles/protomaps/v4/20261201.json                   TileJSON (stock Worker)       immutable, 1 yr
-/tiles/protomaps/v4/20261201/{z}/{x}/{y}.mvt        tiles (stock Worker)          immutable, 1 yr
+/tiles/protomaps-us/v4/latest.json                  302 → dated TileJSON          Cache-Control: max-age=300
+/tiles/protomaps-us/v4/latest/{z}/{x}/{y}.mvt       latest build's tiles          max-age=86400 (for QGIS)
+/tiles/protomaps-us/v4/20261201.json                TileJSON (stock Worker)       immutable, 1 yr
+/tiles/protomaps-us/v4/20261201/{z}/{x}/{y}.mvt     tiles (stock Worker)          immutable, 1 yr
 
 STYLES (phase 2)
 /styles/dark/v1/style.json                          current v1 release            short (≈5 min)
@@ -53,7 +53,7 @@ FONTS (phase 2)
 ```
 
 What each part of the tile path means:
-- `protomaps` is the tileset name, chosen for where the data comes from.
+- `protomaps-us` is the tileset name: where the data comes from, and where it has detail. (Renamed from `protomaps` on 2026-12-02, so it isn't mistaken for the full planet.)
 - `v4` is Protomaps' tile schema major version.
 - `20261201` is the build date.
 
@@ -64,9 +64,9 @@ Styles point at `latest.json`. Styles are versioned with semantic versions, inde
 The bucket is private and only the Worker reads it.
 
 ```
-tiles/protomaps/v4/20261201.pmtiles
-tiles/protomaps/v4/20261101.pmtiles        ← previous build (rollback)
-pointers.json                              {"protomaps/v4": {"latest": "20261201", "previous": "20261101"}}
+tiles/protomaps-us/v4/20261201.pmtiles
+tiles/protomaps-us/v4/20261101.pmtiles        ← previous build (rollback)
+pointers.json                              {"protomaps-us/v4": {"latest": "20261201", "previous": "20261101"}}
 styles/…  fonts/…                          (phase 2)
 ```
 
@@ -145,7 +145,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - `prune` deletes any `tiles/**.pmtiles` that `pointers.json` doesn't list.
    - Done, with these differences:
      - `prune` works on one tileset at a time, and keeps anything newer than latest (uploaded, not yet promoted). It refuses to run if latest is missing from the bucket.
-     - Only the `us` region publishes to `protomaps`. Other regions get `protomaps-<name>`, so uploads can be tried with a DC build.
+     - Each region publishes to its own tileset, `protomaps-<region>`, so uploads can be tried with a DC build.
      - Added `rollback`, which swaps latest and previous. `promote` refuses to move latest to an older date.
      - `upload` never overwrites a live build with different content, because its URLs are cached as immutable.
      - The hash check compares MD5: the one rclone stores with the object against the local file's. Each uploaded part is also checked in transit.

@@ -17,12 +17,11 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from basemaps import tiles
 from basemaps.builds import SCHEMA_MAJOR
 from basemaps.config import R2Settings
 
 POINTERS_KEY = "pointers.json"
-PRODUCTION_TILESET = "protomaps"
+TILESET_PREFIX = "protomaps"
 
 _DATED = re.compile(r"(\d{8})\.pmtiles")
 _DATE = re.compile(r"\d{8}")
@@ -65,14 +64,13 @@ def r2_remote(settings: R2Settings, endpoint: str | None = None) -> Remote:
 
 
 def tileset(region: Path) -> str:
-    """The tileset a region publishes to.
+    """The tileset a region publishes to, e.g. `protomaps-us`.
 
-    Only the real region can publish to `protomaps`. A test region gets its own
-    tileset, so trying things out can't touch what styles point at.
+    Every region has its own, so a test build (`protomaps-dc`) can't touch
+    what styles point at. The name says where the data comes from and where
+    it has detail; all tilesets cover the whole planet at low zooms.
     """
-    if region.resolve() == tiles.DEFAULT_REGION.resolve():
-        return PRODUCTION_TILESET
-    return f"{PRODUCTION_TILESET}-{region.stem}"
+    return f"{TILESET_PREFIX}-{region.stem}"
 
 
 def pointer_name(name: str) -> str:

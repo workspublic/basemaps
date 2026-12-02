@@ -6,7 +6,7 @@ import worker from "../src/router";
 
 const HOST = "https://tiles.example";
 const ALLOWED = "https://allowed.example";
-const SET = "tiles/protomaps/v4";
+const SET = "tiles/protomaps-us/v4";
 
 const fixture = () => Uint8Array.from(atob(env.FIXTURE_BASE64), (c) => c.charCodeAt(0));
 
@@ -14,7 +14,7 @@ async function publish(pointer: { latest: string; previous?: string }) {
   for (const date of [pointer.latest, pointer.previous]) {
     if (date) await env.BUCKET.put(`${SET}/${date}.pmtiles`, fixture());
   }
-  await env.BUCKET.put("pointers.json", JSON.stringify({ "protomaps/v4": pointer }));
+  await env.BUCKET.put("pointers.json", JSON.stringify({ "protomaps-us/v4": pointer }));
 }
 
 async function get(path: string, init: RequestInit = {}) {
@@ -82,7 +82,7 @@ describe("latest tiles", () => {
     await env.BUCKET.put(`${SET}/20261201.pmtiles`, "not an archive any more");
     await env.BUCKET.put(
       "pointers.json",
-      JSON.stringify({ "protomaps/v4": { latest: "20270101", previous: "20261201" } }),
+      JSON.stringify({ "protomaps-us/v4": { latest: "20270101", previous: "20261201" } }),
     );
     clearPointerCache();
     expect((await get(`/${SET}/latest/0/0/0.mvt`)).status).toBe(200);
@@ -185,7 +185,7 @@ describe("styles and fonts", () => {
 });
 
 describe("everything else", () => {
-  it.each(["/", "/pointers.json", `/${SET}/20261201.pmtiles`, "/protomaps/v4/20261201.json"])(
+  it.each(["/", "/pointers.json", `/${SET}/20261201.pmtiles`, "/protomaps-us/v4/20261201.json"])(
     "does not expose %s",
     async (path) => {
       expect((await get(path)).status).toBe(404);

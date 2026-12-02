@@ -9,7 +9,7 @@ from basemaps import config, publish, tiles
 
 pytestmark = pytest.mark.skipif(not shutil.which("rclone"), reason="needs rclone")
 
-NAME = "protomaps"
+NAME = "protomaps-us"
 
 
 @pytest.fixture
@@ -39,11 +39,9 @@ def stored(remote):
     return sorted(publish.list_files(remote, publish.prefix(NAME)))
 
 
-def test_only_the_real_region_publishes_to_production(tmp_path):
-    assert publish.tileset(tiles.DEFAULT_REGION) == "protomaps"
+def test_each_region_has_its_own_tileset():
+    assert publish.tileset(tiles.DEFAULT_REGION) == "protomaps-us"
     assert publish.tileset(tiles.DEFAULT_REGION.parent / "dc.geojson") == "protomaps-dc"
-    # same file name somewhere else is not the real region
-    assert publish.tileset(tmp_path / "us.geojson") != "protomaps"
 
 
 def test_release_cycle(remote, archive):
@@ -53,7 +51,7 @@ def test_release_cycle(remote, archive):
         "latest": "20261201",
         "previous": "20261101",
     }
-    assert publish.read_pointers(remote)["protomaps/v4"]["latest"] == "20261201"
+    assert publish.read_pointers(remote)["protomaps-us/v4"]["latest"] == "20261201"
 
     old = f"{publish.prefix(NAME)}/20261001.pmtiles"
     assert publish.prune(remote, NAME, dry_run=True) == [old]
@@ -149,7 +147,7 @@ def test_prune_refuses_if_latest_is_missing(remote, archive, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "content", ["", "not json", "[]", '{"protomaps/v4": {"latest": "soon"}}']
+    "content", ["", "not json", "[]", '{"protomaps-us/v4": {"latest": "soon"}}']
 )
 def test_malformed_pointers_are_never_overwritten(remote, archive, tmp_path, content):
     pointers = tmp_path / "bucket" / "pointers.json"
@@ -166,7 +164,7 @@ def test_pointers_for_other_tilesets_survive(remote, archive, tmp_path):
     (tmp_path / "bucket" / "pointers.json").write_text(json.dumps(other))
     release(remote, archive, "20261201")
     assert publish.read_pointers(remote) == other | {
-        "protomaps/v4": {"latest": "20261201"}
+        "protomaps-us/v4": {"latest": "20261201"}
     }
 
 
