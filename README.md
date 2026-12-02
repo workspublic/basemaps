@@ -123,8 +123,7 @@ Alerting:
   - Schedule: **Cron** `0 12 1 * *`, time zone UTC, grace time **2 days**
   - Description: a link to [docs/runbook.md](docs/runbook.md), so the alert email points to it
 - [ ] Add its ping URL as a GitHub secret: `gh secret set HEALTHCHECKS_PING_URL` (paste it)
-- [ ] Ping it once by hand (`curl <ping URL>`). A new check never alerts until its first ping
-- [ ] Send a test notification from its email integration
+- [ ] Test it: `curl <ping URL>/fail` should email you an alert, then `curl <ping URL>` marks it healthy again. That second ping also matters: a new check never alerts until it has been pinged
 
 ## To-do
 
