@@ -15,16 +15,16 @@ The work happens in phases:
 
 ## Decisions made so far
 
-- **Domain is config only.** The deployment hostname is not written anywhere in the repo.
-  - The Worker builds URLs from the incoming request's hostname.
-  - Styles are stored with a `{{BASE_URL}}` placeholder that the Worker fills in.
-  - The custom domain and `ALLOWED_ORIGINS` are set in the Cloudflare dashboard. `wrangler.toml` has `keep_vars = true` so deploys don't wipe them.
+- **Domain:** `basemaps.workspublic.co`, declared in `wrangler.toml` with the rest of the Worker's settings, so the repo fully describes the deployment. (Originally kept out of the repo; changed 2026-12-02 because that left settings that only existed in the dashboard.)
+  - Code doesn't hard-code it: the Worker builds URLs from the incoming request's hostname.
+  - Styles are stored with a `{{BASE_URL}}` placeholder that the Worker fills in, so the same file works locally.
   - CI smoke tests read the host from a GitHub repo variable.
 - **Serving:** Protomaps' stock Cloudflare Worker, wrapped and not forked.
   - The stock Worker files are copied unchanged, from a pinned upstream commit.
   - A small router of our own handles `latest.json`, styles and fonts.
   - Considered and rejected: overwriting the file plus clearing the cache, editing URLs in every style, and Cloudflare redirect rules. Reason: the wrapper keeps all the logic in the repo, in one Worker, with an R2-only CI token.
-- **Access:** an allowlist of websites. Requests with no `Origin` header (QGIS, curl) are allowed.
+- **Access:** any website (`ALLOWED_ORIGINS = "*"`). An allowlist never stopped QGIS, curl or scripts, so it wasn't real protection. Not publicized for now; narrowing it again is a one-line change.
+- **Workers plan:** Free (100,000 requests a day; current use elsewhere is about 300,000 a month). Watch daily requests and move to Paid ($5 a month) if they approach the limit.
 - **Retention:** the current build plus the previous one, which open sessions need and which is the rollback. Nothing older. Nothing is deleted because of age: if builds stop, the last one keeps serving.
 - **Schedule:** a small Cloudflare cron Worker starts the build through GitHub's `workflow_dispatch` API. The workflow has no `schedule` trigger.
   - Why: GitHub disables scheduled workflows in public repos after 60 days without repository activity.
@@ -38,6 +38,7 @@ The work happens in phases:
 ```
 TILES
 /tiles/protomaps/v4/latest.json                     302 → dated TileJSON          Cache-Control: max-age=300
+/tiles/protomaps/v4/latest/{z}/{x}/{y}.mvt          latest build's tiles          max-age=86400 (for QGIS)
 /tiles/protomaps/v4/20261201.json                   TileJSON (stock Worker)       immutable, 1 yr
 /tiles/protomaps/v4/20261201/{z}/{x}/{y}.mvt        tiles (stock Worker)          immutable, 1 yr
 
@@ -76,7 +77,7 @@ worker/
   vendor/protomaps/          stock serverless/cloudflare/src/index.ts + serverless/shared/index.ts, UNMODIFIED
   vendor/protomaps/UPSTREAM.md   pinned upstream commit + re-copy command
   src/router.ts              our code: a few dozen lines
-  wrangler.toml              BUCKET binding; CACHE_CONTROL="public, max-age=31536000, immutable"; keep_vars = true
+  wrangler.toml              custom domain route; BUCKET binding; CACHE_CONTROL="public, max-age=31536000, immutable"; ALLOWED_ORIGINS="*"
   package.json               pmtiles (pinned), wrangler, vitest + @cloudflare/vitest-plugin
 ```
 
@@ -86,6 +87,7 @@ What the router does:
    - The stock Worker caches every response for its global `CACHE_CONTROL`, including 404s. Without this check, a mistyped or not-yet-uploaded build name would be stuck as a 404 for a year.
 3. **`/styles/**` and `/fonts/**`** are served from R2. Cache headers depend on the path, and `{{BASE_URL}}` in `*.json` styles is replaced with the request's origin.
 4. **Website allowlist (CORS):** applied consistently on every route.
+5. **`latest/{z}/{x}/{y}.mvt`:** serves the latest build's tile directly (no redirect, sharing the dated URL's edge cache) with a 1-day cache. QGIS can't read TileJSON, and dated URLs are pruned after two builds.
 
 ## Repo layout (scaffold)
 
@@ -157,6 +159,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
      - An unlisted build triggers an early re-read of `pointers.json`, so a just-promoted build isn't refused by an instance holding an older copy.
      - Styles and fonts are cached by browsers only, not at the edge.
      - `workers.dev` and preview URLs are off, so only the custom domain serves the bucket.
+   - Deployed 2026-12-02. QGIS can't use `latest.json` (it needs a `{z}/{x}/{y}` URL and doesn't read TileJSON), so the `latest/` tile route was added. The domain and `ALLOWED_ORIGINS` moved into `wrangler.toml`.
 9. **GitHub Actions** (`build-tiles.yml`).
    - Trigger: `workflow_dispatch` only (inputs: `region`, `build_date`, `dry_run`). No `schedule`, and it never runs on `pull_request`.
    - Settings: `concurrency`, 360-minute timeout, a free-disk-space step, `jdx/mise-action`, `df -h` logged after each stage, and third-party actions pinned to exact commits.
@@ -172,7 +175,7 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
     - `docs/runbook.md`: what to do when the alert fires, including how to find the cause, renew the token and start a build by hand. The alert points to it.
     - Test: force one alert, and start one build from the cron handler.
 11. **README checklist for one-time setup:**
-    - Cloudflare: R2 bucket, bucket-limited API token, custom domain on the Worker, `ALLOWED_ORIGINS`, trigger Worker and its token secret.
+    - Cloudflare: R2 bucket, bucket-limited API token, Worker deploy, trigger Worker and its token secret.
     - GitHub: the trigger's token, secrets and variables, then the first manual run.
     - Alert: create the check and add its ping URL as a secret.
 
@@ -192,13 +195,14 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
 
 - **Local:**
   - `mise install` → `uv run basemaps build --region regions/dc.geojson`, then check the output with `pmtiles show` and `pmtiles serve`.
-  - `pnpm test` in `worker/` (router: redirect, missing or malformed pointer, unknown build → short-cached 404, cache headers, CORS allow/deny/no-Origin).
+  - `pnpm test` in `worker/` (router: redirect, missing or malformed pointer, unknown build → short-cached 404, cache headers, CORS allow/deny/no-Origin, `latest/` tiles).
   - `wrangler dev` against a simulated R2 bucket.
 - **CI dry run:** manual trigger with `dry_run=true`, then review sizes and peak disk in the step summary.
 - **CI full run:** `basemaps smoke` checks the following.
   - `latest.json` → 302 to the dated TileJSON, which is valid TileJSON with dated tile URLs.
   - A DC z12 tile returns 200, and a repeat request shows `Cf-Cache-Status: HIT`.
   - A Mexico City z10 tile comes back empty.
-  - A request from a non-allowlisted `Origin` gets no CORS header.
+  - A `latest/` tile returns 200 with a 1-day cache.
+  - A request with an `Origin` gets `Access-Control-Allow-Origin: *`.
 - **Rollback drill:** swap latest and previous in `pointers.json`, and confirm `latest.json` follows within about 5 minutes.
-- **QGIS check:** add `latest.json` as a vector tile source and confirm QGIS follows the redirect. If it doesn't, document the dated TileJSON URL for QGIS use.
+- **QGIS check:** add a generic connection with the `latest/{z}/{x}/{y}.mvt` URL and confirm the map loads.

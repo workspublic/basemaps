@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 in progress. The extraction regions are built, the CLI can build, verify and publish, and the Worker is written but not deployed; automated publishing is not built yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 in progress. The extraction regions are built, the CLI can build, verify and publish, and the Worker is deployed; automated publishing is not built yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -14,17 +14,23 @@ Above z7 there is no data outside the buffered U.S. region.
 
 ## Public URLs
 
-`<host>` is deployment config and is deliberately not recorded in this repo.
+All under `https://basemaps.workspublic.co`:
 
-| URL | What it is |
-| --- | --- |
-| `https://<host>/tiles/protomaps/v4/latest.json` | Redirects to the current build's TileJSON |
-| `https://<host>/tiles/protomaps/v4/YYYYMMDD.json` | TileJSON for one build |
-| `https://<host>/tiles/protomaps/v4/YYYYMMDD/{z}/{x}/{y}.mvt` | Tiles |
-| `https://<host>/styles/dark/v1/style.json` | MapLibre style (phase 2) |
-| `https://<host>/fonts/{fontstack}/{range}.pbf` | Glyphs (phase 2) |
+| Path | What it is | Cached for |
+| --- | --- | --- |
+| `/tiles/protomaps/v4/latest.json` | Redirects to the current build's TileJSON | 5 minutes |
+| `/tiles/protomaps/v4/latest/{z}/{x}/{y}.mvt` | The current build's tiles at a fixed address | 1 day |
+| `/tiles/protomaps/v4/YYYYMMDD.json` | TileJSON for one build | 1 year |
+| `/tiles/protomaps/v4/YYYYMMDD/{z}/{x}/{y}.mvt` | One build's tiles | 1 year |
+| `/styles/dark/v1/style.json` | MapLibre style (phase 2) | 5 minutes |
+| `/fonts/{fontstack}/{range}.pbf` | Glyphs (phase 2) | 30 days |
 
-`v4` is the Protomaps tile schema version. Only the current and previous builds are kept.
+`v4` is the Protomaps tile schema version. Only the current and previous builds are kept, so dated URLs stop working after about two months.
+
+- **MapLibre:** use the style URL (phase 2), or add `latest.json` as a vector source in your own style.
+- **QGIS:** add a generic vector tile connection with the `latest/{z}/{x}/{y}.mvt` URL, min zoom 0 and max zoom 15. QGIS doesn't read TileJSON.
+
+The DC test build is at the same paths with `protomaps-dc` in place of `protomaps`.
 
 ## Layout
 
@@ -90,8 +96,7 @@ Cloudflare:
 
 - [x] Create the R2 bucket (Standard storage class, automatic location, no public access)
 - [x] Create an R2 account API token: Object Read & Write, applied to that bucket only
-- [ ] Deploy the Worker and attach a custom domain ([steps](worker/README.md#deploy))
-- [ ] Set `ALLOWED_ORIGINS` on the Worker in the dashboard
+- [x] Deploy the Worker on the custom domain ([steps](worker/README.md#deploy))
 - [ ] Deploy the trigger Worker and give it its GitHub token
 
 GitHub:
@@ -107,7 +112,7 @@ Alerting:
 
 ## To-do
 
-- [ ] Draft a maintenance plan: anticipate what upkeep this project will need over time (including yearly renewal of the trigger's GitHub token)
+- [ ] Draft a maintenance plan: anticipate what upkeep this project will need over time (including yearly renewal of the trigger's GitHub token, and watching Worker requests against the Free plan's 100,000 a day)
 - [ ] Keep a log of past builds in R2
 - [x] Add a license
 

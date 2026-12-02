@@ -67,6 +67,44 @@ describe("latest.json", () => {
   });
 });
 
+describe("latest tiles", () => {
+  it("serves the latest build's tile at a fixed address, cached for a day", async () => {
+    const response = await get(`/${SET}/latest/0/0/0.mvt`, from(ALLOWED));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("application/x-protobuf");
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=86400");
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(ALLOWED);
+    expect((await response.arrayBuffer()).byteLength).toBe(7);
+  });
+
+  it("switches to a newly promoted build", async () => {
+    await env.BUCKET.put(`${SET}/20270101.pmtiles`, fixture());
+    await env.BUCKET.put(`${SET}/20261201.pmtiles`, "not an archive any more");
+    await env.BUCKET.put(
+      "pointers.json",
+      JSON.stringify({ "protomaps/v4": { latest: "20270101", previous: "20261201" } }),
+    );
+    clearPointerCache();
+    expect((await get(`/${SET}/latest/0/0/0.mvt`)).status).toBe(200);
+  });
+
+  it("does not leave the dated tile with a short cache", async () => {
+    await get(`/${SET}/latest/0/0/0.mvt`);
+    const response = await get(`/${SET}/20261201/0/0/0.mvt`);
+    expect(response.headers.get("Cache-Control")).toContain("immutable");
+  });
+
+  it("returns 204 where the archive has no tile", async () => {
+    expect((await get(`/${SET}/latest/1/1/1.mvt`)).status).toBe(204);
+  });
+
+  it("is a short-lived 404 for a tileset with no pointer", async () => {
+    const response = await get("/tiles/nothing/v4/latest/0/0/0.mvt");
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=60");
+  });
+});
+
 describe("tiles", () => {
   it("serves TileJSON whose tile URLs name the build", async () => {
     const response = await get(`/${SET}/20261201.json`);
@@ -162,6 +200,7 @@ describe("everything else", () => {
 describe("website allowlist", () => {
   const paths = [
     `/${SET}/latest.json`,
+    `/${SET}/latest/0/0/0.mvt`,
     `/${SET}/20261201.json`,
     `/${SET}/20261201/0/0/0.mvt`,
     "/styles/missing.json",
@@ -178,6 +217,14 @@ describe("website allowlist", () => {
     await get(path, from(ALLOWED)); // a cached copy must not leak the header
     const response = await get(path, from("https://other.example"));
     expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+
+  it("allows every site when set to *, as deployed", async () => {
+    const ctx = createExecutionContext();
+    const request = new Request(`${HOST}/${SET}/latest.json`, from("https://any.example"));
+    const response = await worker.fetch(request, { ...env, ALLOWED_ORIGINS: "*" }, ctx);
+    await waitOnExecutionContext(ctx);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
   });
 
   it("serves requests with no Origin, as from QGIS or curl", async () => {

@@ -2,6 +2,8 @@
  * Routes requests in front of the stock Protomaps Worker.
  *
  *   /tiles/<set>/v<n>/latest.json    redirect to the current build's TileJSON
+ *   /tiles/<set>/v<n>/latest/z/x/y   the current build's tile, for clients that
+ *                                    need a fixed {z}/{x}/{y} template (QGIS)
  *   /tiles/<set>/v<n>/<date>...      stock Worker, for live builds only
  *   /styles/..., /fonts/...          files from the bucket
  *
@@ -22,11 +24,14 @@ export interface Env {
 }
 
 const LATEST = /^\/tiles\/([\w-]+\/v\d+)\/latest\.json$/;
+const LATEST_TILE = /^\/tiles\/([\w-]+\/v\d+)\/latest(\/\d+\/\d+\/\d+\.[a-z]+)$/;
 const BUILD = /^\/tiles\/([\w-]+\/v\d+)\/(\d{8})(?:\.json|\/\d+\/\d+\/\d+\.[a-z]+)$/;
 const PINNED_STYLE = /^\/styles\/[\w-]+\/\d+\.\d+\.\d+\//;
 
 const YEAR = "public, max-age=31536000, immutable";
 const SHORT = "public, max-age=300";
+// What's behind a latest/ tile changes monthly
+const DAY = "public, max-age=86400";
 const FONT = "public, max-age=2592000";
 // Misses are cached briefly, so a mistake or an early request doesn't stick
 const MISS = "public, max-age=60";
@@ -96,6 +101,19 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       Location: `/tiles/${latest[1]}/${date}.json`,
       "Cache-Control": SHORT,
     });
+  }
+
+  const latestTile = url.pathname.match(LATEST_TILE);
+  if (latestTile) {
+    const date = await latestBuild(env.BUCKET, latestTile[1]);
+    if (!date) return notFound(request, env);
+    // Serve the dated tile under this URL, without a redirect: one request,
+    // and the stock Worker's edge cache is shared with the dated URL
+    const dated = new URL(`/tiles/${latestTile[1]}/${date}${latestTile[2]}`, url);
+    const response = await stock.fetch(new Request(dated, request), env, ctx);
+    const short = new Response(response.body, response);
+    short.headers.set("Cache-Control", DAY);
+    return short;
   }
 
   const build = url.pathname.match(BUILD);

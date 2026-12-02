@@ -2,21 +2,24 @@ name = "basemaps"
 main = "src/router.ts"
 compatibility_date = "2026-11-01"
 
-# The custom domain is attached in the Cloudflare dashboard, which keeps the
-# hostname out of this public repo. No other URL should serve the bucket.
+# Only the custom domain serves the bucket
+routes = [{ pattern = "basemaps.workspublic.co", custom_domain = true }]
 workers_dev = false
 preview_urls = false
 
-# Keep variables set in the dashboard (ALLOWED_ORIGINS) when deploying
-keep_vars = true
 send_metrics = false
 
 [[r2_buckets]]
 binding = "BUCKET"
 bucket_name = "basemaps"
 
+# Deploying replaces any variables set in the dashboard with these.
 [vars]
 CACHE_CONTROL = "public, max-age=31536000, immutable"
+# Websites allowed to use the map in a browser: "*", or comma-separated
+# origins with no spaces, e.g. "https://example.com,http://localhost:5173".
+# Clients that send no Origin (QGIS, curl) are served either way.
+ALLOWED_ORIGINS = "*"
 
 [observability]
 enabled = true
