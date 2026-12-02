@@ -166,6 +166,12 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
    - Secrets: an R2 token limited to this bucket (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`). Repo variables: `R2_BUCKET`, `BASEMAPS_HOST`.
    - Writes a summary to `$GITHUB_STEP_SUMMARY`.
    - Ends with `basemaps smoke` against the live host.
+   - Done, except the first real runs. Details:
+     - Steps after verify: upload, promote, smoke, prune. Smoke runs before prune, so a failure leaves every build in place.
+     - `dry_run` defaults to true, so a manual run publishes nothing unless asked. A publishing run checks its secrets first, so a missing one fails in seconds.
+     - R2 credentials are passed only to the steps that use them.
+     - `smoke` waits up to 150 s for `latest.json` to point at the new build (the Worker caches pointers for a minute), then checks the TileJSON, every tile in the region's checks file, a `latest/` tile, an edge cache hit, CORS and an unlisted build's 404. It passed against the live DC build.
+     - Progress bars: `pmtiles --quiet` also hides error messages, so without a terminal the pipeline shows one progress line a minute instead.
 10. **Monthly trigger and alert.**
     - `trigger/`: a separate Worker from the one serving tiles, so the public-facing Worker never holds a GitHub token. It has only a `scheduled` handler and no public route.
     - Cron `0 6 2 * *` (UTC). It dispatches `build-tiles.yml` on `main`, passing `region=us` (the workflow's default is `dc`) and `dry_run=false`. A failed request throws, so it shows in the Worker's logs.

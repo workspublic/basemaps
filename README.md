@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 in progress. The extraction regions are built, the CLI can build, verify and publish, and the Worker is deployed; automated publishing is not built yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 in progress. The extraction regions are built, the CLI can build, verify and publish, the Worker is deployed, and the workflow can publish when run by hand; the monthly trigger and alert are not built yet. See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -75,6 +75,7 @@ uv run --project pipeline basemaps promote           # make it latest; the old l
 uv run --project pipeline basemaps prune --dry-run   # list old builds
 uv run --project pipeline basemaps prune             # delete them
 uv run --project pipeline basemaps rollback          # swap latest and previous
+uv run --project pipeline basemaps smoke             # check the live site (needs BASEMAPS_HOST)
 ```
 
 Each takes `--region`. Only the default `us` region publishes to the `protomaps` tileset. Any other region gets its own (`--region regions/dc.geojson` goes to `protomaps-dc`), so a DC build is a safe, small trial.
@@ -84,11 +85,14 @@ Each takes `--region`. Only the default `us` region publishes to the `protomaps`
 Run the **Build tiles** workflow from the Actions tab, or:
 
 ```sh
-gh workflow run build-tiles.yml -f region=dc          # quick test
-gh workflow run build-tiles.yml -f region=us  # full build
+gh workflow run build-tiles.yml -f region=dc                   # quick test, publishes nothing
+gh workflow run build-tiles.yml -f region=dc -f dry_run=false  # publish to protomaps-dc
+gh workflow run build-tiles.yml -f region=us -f dry_run=false  # publish the real basemap
 ```
 
-It builds and verifies but publishes nothing, and needs no secrets. The run's summary page shows file sizes and disk usage. A full US build takes about 6 minutes and produces an 18 GB file.
+Manual runs are dry runs unless `dry_run=false`: they build and verify, and need no secrets. A publishing run then uploads, promotes, smoke-tests the live site, and prunes old builds. Smoke tests run before pruning, so a failure leaves every build in place for `rollback`.
+
+The run's summary page shows what was published, file sizes and disk usage. A full US build takes about 6 minutes and produces an 18 GB file.
 
 ## One-time deployment setup
 
@@ -101,8 +105,12 @@ Cloudflare:
 
 GitHub:
 
-- [ ] Add secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
-- [ ] Add variables `R2_BUCKET`, `BASEMAPS_HOST`
+- [ ] Add secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and variables `R2_BUCKET`, `BASEMAPS_HOST`. From the repo root, with `.env` loaded (zsh):
+  ```sh
+  for name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do printf %s "${(P)name}" | gh secret set "$name"; done
+  gh variable set R2_BUCKET --body basemaps
+  gh variable set BASEMAPS_HOST --body basemaps.workspublic.co
+  ```
 - [ ] Run the build workflow manually once
 - [ ] Create a fine-grained token for the trigger (this repo only, Actions read and write)
 

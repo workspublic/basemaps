@@ -1,12 +1,12 @@
 name: Build tiles
 
-# Manual only for now: it builds and verifies but publishes nothing.
-# Never add pull_request triggers; this workflow will hold upload credentials.
+# Started by hand, or monthly by the trigger Worker (region=us, dry_run=false).
+# Never add pull_request triggers: the publish steps hold R2 credentials.
 on:
   workflow_dispatch:
     inputs:
       region:
-        description: Region to build (dc is a quick test)
+        description: Region to build (dc is a quick test, published as protomaps-dc)
         type: choice
         default: dc
         options: [dc, us]
@@ -14,6 +14,10 @@ on:
         description: Protomaps build as YYYYMMDD (blank for the newest)
         type: string
         required: false
+      dry_run:
+        description: Build and verify only; publish nothing
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -29,8 +33,28 @@ jobs:
     env:
       REGION: regions/${{ inputs.region }}.geojson
       BUILD_DATE: ${{ inputs.build_date }}
+      DRY_RUN: ${{ inputs.dry_run }}
       BASEMAPS: uv run --project pipeline --locked --no-dev basemaps
     steps:
+      # Fail in seconds, not after a full build, if publishing isn't set up
+      - name: Check publishing settings
+        if: ${{ !inputs.dry_run }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          BASEMAPS_HOST: ${{ vars.BASEMAPS_HOST }}
+        run: |
+          missing=""
+          for name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET BASEMAPS_HOST; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repo secrets or variables:$missing"
+            exit 1
+          fi
+
       # A full US build peaks around 37 GB. Runners often have far more free
       # than the guaranteed minimum, and this cleanup takes minutes.
       - name: Free disk space if needed
@@ -49,7 +73,7 @@ jobs:
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           version: 2026.11.7
-          install_args: github:protomaps/go-pmtiles python uv
+          install_args: github:protomaps/go-pmtiles rclone python uv
 
       - name: Set up data dir and record free disk space
         run: |
@@ -72,11 +96,42 @@ jobs:
       - name: Verify
         run: $BASEMAPS verify --region "$REGION"
 
+      - name: Upload
+        if: ${{ !inputs.dry_run }}
+        env: &r2
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: $BASEMAPS upload --region "$REGION"
+
+      - name: Promote
+        if: ${{ !inputs.dry_run }}
+        env: *r2
+        run: $BASEMAPS promote --region "$REGION" | tee "$RUNNER_TEMP/promoted.txt"
+
+      # Before prune, so a failure leaves every build in place
+      - name: Smoke test the live site
+        if: ${{ !inputs.dry_run }}
+        env:
+          BASEMAPS_HOST: ${{ vars.BASEMAPS_HOST }}
+        run: $BASEMAPS smoke --region "$REGION"
+
+      - name: Prune old builds
+        if: ${{ !inputs.dry_run }}
+        env: *r2
+        run: $BASEMAPS prune --region "$REGION"
+
       - name: Summary
         if: always()
         run: |
           {
             echo "## $REGION"
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "Dry run: nothing published."
+            else
+              echo "Published: $(cat "$RUNNER_TEMP/promoted.txt" 2>/dev/null || echo 'no (failed before promote)')"
+            fi
             echo '```'
             cat "$DATA_DIR/00_meta/build.json" || echo "no build recorded"
             echo '```'
