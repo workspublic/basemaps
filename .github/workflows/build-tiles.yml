@@ -30,6 +30,10 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    defaults:
+      run:
+        # An explicit shell adds pipefail, so a failure piped into tee still fails
+        shell: bash
     env:
       REGION: regions/${{ inputs.region }}.geojson
       BUILD_DATE: ${{ inputs.build_date }}
