@@ -10,7 +10,7 @@ Settings are in [wrangler.toml](wrangler.toml), except the token, which is a Wor
 
 A fine-grained personal access token (GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens**):
 
-- Name: `basemaps-trigger`
+- Name: `workspublic-basemaps-trigger`
 - Resource owner: `workspublic`
 - Expiration: 1 year
 - Repository access: only `workspublic/basemaps`

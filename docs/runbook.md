@@ -36,7 +36,7 @@ Open the [Actions tab](https://github.com/workspublic/basemaps/actions/workflows
 
 The token expires after a year. GitHub emails a reminder before it does.
 
-1. On GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens**. Regenerate `basemaps-trigger`, or create a new one: resource owner `workspublic`, only the `basemaps` repository, **Actions: Read and write**, 1-year expiry.
+1. On GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens**. Regenerate `workspublic-basemaps-trigger`, or create a new one: resource owner `workspublic`, only the `basemaps` repository, **Actions: Read and write**, 1-year expiry.
 2. From `trigger/`: `pnpm exec wrangler secret put GITHUB_TOKEN`, and paste it.
 3. If the 1st has passed, [start a build by hand](#start-a-build-by-hand).
 4. Set a reminder for a couple of weeks before the new expiry date.
