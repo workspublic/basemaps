@@ -41,3 +41,13 @@ def r2_settings() -> R2Settings:
             "R2_ACCOUNT_ID should be the 32-character account ID, not a URL or name"
         )
     return settings
+
+
+def host() -> str:
+    """The public hostname of the deployed Worker, e.g. basemaps.example.com."""
+    value = os.environ.get("BASEMAPS_HOST", "").strip()
+    if not value:
+        raise ConfigError("BASEMAPS_HOST is not set (see .env.example)")
+    if not re.fullmatch(r"[a-z0-9.-]+", value):
+        raise ConfigError(f"BASEMAPS_HOST should be a bare hostname, got {value!r}")
+    return value

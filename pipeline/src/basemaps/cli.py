@@ -1,14 +1,17 @@
 """Command-line entry point. Unfinished commands are stubs for now."""
 
+import json
 from pathlib import Path
 from typing import Annotated, NoReturn
 
+import httpx
 import typer
 
 from basemaps import publish, tiles
+from basemaps import smoke as smoke_test
 from basemaps import verify as verification
 from basemaps.builds import BuildError, find_build, load_build, save_build
-from basemaps.config import ConfigError, data_dir, r2_settings
+from basemaps.config import ConfigError, data_dir, host, r2_settings
 
 app = typer.Typer(no_args_is_help=True, help="Build and publish PMTiles basemaps.")
 
@@ -25,11 +28,6 @@ def _fail(error: Exception) -> NoReturn:
 
 def _report(path: Path) -> None:
     typer.echo(f"Wrote {path} ({path.stat().st_size / 1e6:,.0f} MB)")
-
-
-def _not_implemented(command: str) -> NoReturn:
-    typer.echo(f"{command}: not implemented yet", err=True)
-    raise typer.Exit(code=1)
 
 
 @app.command()
@@ -162,9 +160,20 @@ def prune(
 
 
 @app.command()
-def smoke() -> None:
-    """Test the deployed endpoints."""
-    _not_implemented("smoke")
+def smoke(region: RegionOption = tiles.DEFAULT_REGION) -> None:
+    """Check the live site serves the recorded build correctly."""
+    name = publish.tileset(region)
+    try:
+        hostname = host()
+        chosen = load_build(data_dir())
+        checks = json.loads(verification.checks_path(region).read_text())
+        problems = smoke_test.smoke(hostname, name, chosen.date, checks)
+    except (BuildError, ConfigError, OSError, httpx.HTTPError) as error:
+        _fail(error)
+    if problems:
+        listing = "\n".join(f"  - {p}" for p in problems)
+        _fail(Exception(f"{hostname} failed smoke tests:\n{listing}"))
+    typer.echo(f"Passed: {hostname} serves {publish.pointer_name(name)} {chosen.date}")
 
 
 @app.command()
