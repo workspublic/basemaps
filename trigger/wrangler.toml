@@ -1,0 +1,23 @@
+name = "basemaps-trigger"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# No public URL: this Worker only runs on its schedule
+workers_dev = false
+preview_urls = false
+send_metrics = false
+
+[triggers]
+# Noon UTC on the 1st, about 3 hours after Protomaps uploads that day's build
+crons = ["0 12 1 * *"]
+
+# GITHUB_TOKEN is a secret: `pnpm exec wrangler secret put GITHUB_TOKEN`
+[vars]
+GITHUB_REPO = "workspublic/basemaps"
+WORKFLOW = "build-tiles.yml"
+REF = "main"
+REGION = "us"
+DRY_RUN = "false"
+
+[observability]
+enabled = true
