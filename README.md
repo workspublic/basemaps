@@ -28,7 +28,9 @@ All under `https://basemaps.workspublic.co`:
 `v4` is the Protomaps tile schema version. Only the current and previous builds are kept, so dated URLs stop working after about two months.
 
 - **MapLibre:** use the style URL (phase 2), or add `latest.json` as a vector source in your own style.
-- **QGIS:** add a generic vector tile connection with the `latest/{z}/{x}/{y}.mvt` URL, min zoom 0 and max zoom 15. QGIS doesn't read TileJSON.
+- **QGIS:** add a generic vector tile connection with the `latest/{z}/{x}/{y}.mvt` URL, min zoom 0 and **max zoom 15**. QGIS doesn't read TileJSON. Max zoom must be exactly 15, even if you want to zoom in further: QGIS then keeps drawing the zoom 15 tiles (tested to 1:530, about zoom 20). Set higher, it asks for tiles that don't exist and the map goes blank past about 1:4,300.
+
+Tiles stop at zoom 15 because the Protomaps data does. Zoom 15 tiles hold every feature, with positions precise to about 0.3 m, so clients can zoom in to about 20 without losing detail.
 
 The DC test build is at the same paths with `protomaps-dc` in place of `protomaps`.
 
