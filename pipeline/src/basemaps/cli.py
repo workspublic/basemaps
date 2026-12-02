@@ -7,7 +7,7 @@ from typing import Annotated, NoReturn
 import httpx
 import typer
 
-from basemaps import publish, tiles
+from basemaps import history, publish, tiles
 from basemaps import smoke as smoke_test
 from basemaps import verify as verification
 from basemaps.builds import BuildError, find_build, load_build, save_build
@@ -157,6 +157,50 @@ def prune(
         typer.echo(f"{'Would delete' if dry_run else 'Deleted'} {key}")
     if not keys:
         typer.echo("Nothing to delete")
+
+
+@app.command()
+def log_run(
+    result: Annotated[
+        str, typer.Option(help="How the run ended: success, failure or cancelled.")
+    ],
+    region: RegionOption = tiles.DEFAULT_REGION,
+    started_at: Annotated[
+        str | None, typer.Option(help="When the run started (ISO 8601, UTC).")
+    ] = None,
+) -> None:
+    """Record this publishing run in the bucket's build log."""
+    try:
+        remote = publish.r2_remote(r2_settings())
+        try:
+            directory = data_dir()
+        except ConfigError:
+            directory = None
+        record = history.run_record(remote, directory, region, result, started_at)
+        key = history.write(remote, record)
+    except _PUBLISH_ERRORS as error:
+        _fail(error)
+    typer.echo(f"Logged {key}")
+
+
+@app.command(name="history")
+def show_history(
+    as_json: Annotated[
+        bool, typer.Option("--json", help="Print JSON Lines, e.g. to pipe into DuckDB.")
+    ] = False,
+) -> None:
+    """Show past publishing runs from the bucket's build log."""
+    try:
+        records = history.read(publish.r2_remote(r2_settings()))
+    except _PUBLISH_ERRORS as error:
+        _fail(error)
+    if as_json:
+        for record in records:
+            typer.echo(json.dumps(record))
+    elif records:
+        typer.echo(history.table(records))
+    else:
+        typer.echo("No runs logged yet")
 
 
 @app.command()

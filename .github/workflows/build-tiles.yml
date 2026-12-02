@@ -85,6 +85,7 @@ jobs:
       - name: Set up data dir and record free disk space
         run: |
           echo "DATA_DIR=$RUNNER_TEMP/basemaps" >> "$GITHUB_ENV"
+          echo "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/basemaps"
           # RUNNER_TEMP is meant to expand inside the inner shell
           # shellcheck disable=SC2016
@@ -142,6 +143,14 @@ jobs:
         env:
           PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
         run: curl -fsS -m 10 --retry 5 -o /dev/null "$PING_URL/fail"
+
+      # Every publishing run, including failures. A logging problem is shown
+      # as a warning but doesn't change the run's result.
+      - name: Record the run in the build log
+        if: ${{ always() && !inputs.dry_run }}
+        continue-on-error: true
+        env: *r2
+        run: $BASEMAPS log-run --region "$REGION" --result "${{ job.status }}" ${STARTED_AT:+--started-at "$STARTED_AT"}
 
       - name: Summary
         if: always()

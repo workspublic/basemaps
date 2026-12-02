@@ -78,6 +78,14 @@ uv run --project pipeline basemaps prune --dry-run   # list old builds
 uv run --project pipeline basemaps prune             # delete them
 uv run --project pipeline basemaps rollback          # swap latest and previous
 uv run --project pipeline basemaps smoke             # check the live site (needs BASEMAPS_HOST)
+uv run --project pipeline basemaps history           # past publishing runs, from the build log
+```
+
+Every publishing run on GitHub, including failed ones, adds a record to `logs/runs/` in the bucket: when it ran, its result and link, the Protomaps build, the archive size, and latest/previous afterwards. To query it with DuckDB:
+
+```sh
+uv run --project pipeline basemaps history --json > "$DATA_DIR/history.jsonl"
+duckdb -c "FROM read_json('$DATA_DIR/history.jsonl')"
 ```
 
 Each takes `--region` and publishes to that region's tileset: the default `us` region to `protomaps-us`, and `--region regions/dc.geojson` to `protomaps-dc`, which makes a DC build a safe, small trial.
@@ -128,7 +136,7 @@ Alerting:
 ## To-do
 
 - [ ] Draft a maintenance plan: anticipate what upkeep this project will need over time (including yearly renewal of the trigger's GitHub token, and watching Worker requests against the Free plan's 100,000 a day)
-- [ ] Keep a log of past builds in R2
+- [x] Keep a log of past builds in R2
 - [x] Add a license
 
 ## Attribution

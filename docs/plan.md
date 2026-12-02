@@ -189,6 +189,10 @@ Data dir stages under `$DATA_DIR`: `00_raw/` (Census boundaries), `00_meta/` (bu
     - GitHub: the trigger's token, secrets and variables, then the first manual run.
     - Alert: create the check and add its ping URL as a secret.
 
+## After phase 1
+
+- **Build log:** each publishing run writes one single-line JSON file to `logs/runs/` in the bucket (one file per run, so no read-modify-write). `basemaps history` reads it. Dry runs aren't logged: they have no R2 credentials.
+
 ## Phase 2 (outline only; planned later)
 
 - `styles/`: a TypeScript generator built on `@protomaps/basemaps`, starting from `namedFlavor("black")` with flavor color overrides and patches to specific layers by id.
