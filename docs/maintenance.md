@@ -19,7 +19,7 @@ Things that need no upkeep: the R2 API token (no expiry), the Healthchecks.io ch
 ## Check usage and costs
 
 - **Worker requests:** Cloudflare, **Workers & Pages → basemaps → Metrics**. The Free plan allows 100,000 a day; above that, requests fail until midnight UTC. If busy days get past about half of that, switch to Workers Paid ($5 a month).
-- **R2:** Cloudflare, **R2 → Overview**. Expect about 37 GB stored (two US builds plus two small DC builds), about $0.40 a month. More than that suggests `prune` isn't running.
+- **R2:** Cloudflare, **R2 → Overview**. Expect about 37 GB stored (two US builds plus two small DC builds), about $0.40 a month. More than that suggests `prune` isn't running. The account's budget alert (**Billing → Billable Usage**) emails if spend passes its threshold.
 - **Build history:** `uv run --project pipeline basemaps history` should show one successful `protomaps-us` run a month.
 
 ## Update dependencies
