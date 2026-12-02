@@ -5,7 +5,10 @@ basemap is two disjoint extracts merged together: the whole planet at low
 zooms, and the region at high zooms.
 """
 
+import re
 import subprocess
+import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +21,11 @@ SOURCE_MAX_ZOOM = 15
 # A coverage area (U.S. plus a 50 km buffer), not the boundary: see regions/README.md
 DEFAULT_REGION = Path(__file__).resolve().parents[3] / "regions" / "us.geojson"
 DEFAULT_DOWNLOAD_THREADS = 8
+
+# Without a terminal (as in CI), every progress bar redraw becomes a log line
+PROGRESS_EVERY_S = 60
+_PROGRESS = re.compile(r"\d+% \|")
+_BAR = re.compile(r"\|[^|]*\|")
 
 
 class TileError(Exception):
@@ -49,14 +57,56 @@ def outputs(data_dir: Path, build: Build, region: Path) -> Outputs:
     )
 
 
+def run_filtered(command: list[str]) -> int:
+    """Run a command, passing its output through with progress bars thinned out.
+
+    Log lines pass unchanged. A progress bar is shown at most once a minute,
+    plus its last state. (`pmtiles --quiet` would hide error messages too.)
+    """
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    shown_at = float("-inf")
+    pending = None
+
+    def handle(raw: bytes) -> None:
+        nonlocal shown_at, pending
+        line = raw.decode(errors="replace").strip()
+        if not line:
+            return
+        if not _PROGRESS.search(line):
+            if pending:  # the bar's last state before the log moves on
+                print(pending, flush=True)
+                pending = None
+            print(line, flush=True)
+            return
+        pending = _BAR.sub("|", line)
+        if time.monotonic() - shown_at >= PROGRESS_EVERY_S:
+            print(pending, flush=True)
+            shown_at, pending = time.monotonic(), None
+
+    buffer = b""
+    assert process.stdout is not None
+    for chunk in iter(lambda: process.stdout.read1(65536), b""):
+        *lines, buffer = re.split(rb"[\r\n]", buffer + chunk)
+        for raw in lines:
+            handle(raw)
+    handle(buffer)
+    if pending:
+        print(pending, flush=True)
+    return process.wait()
+
+
 def run_pmtiles(*args: str) -> None:
-    """Run the pmtiles CLI, letting its progress output through."""
+    """Run the pmtiles CLI, showing its output."""
+    command = ["pmtiles", *args]
     try:
-        subprocess.run(["pmtiles", *args], check=True)
+        if sys.stdout.isatty():
+            code = subprocess.run(command).returncode
+        else:
+            code = run_filtered(command)
     except FileNotFoundError as error:
         raise TileError("pmtiles not found on PATH (run `mise install`)") from error
-    except subprocess.CalledProcessError as error:
-        raise TileError(f"pmtiles {args[0]} failed (exit {error.returncode})") from error
+    if code != 0:
+        raise TileError(f"pmtiles {args[0]} failed (exit {code})")
 
 
 def _write_atomically(output: Path, *args: str) -> None:

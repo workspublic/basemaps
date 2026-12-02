@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import pytest
@@ -83,3 +84,24 @@ def test_load_build(tmp_path):
         load_build(tmp_path)
     save_build(BUILD, tmp_path)
     assert load_build(tmp_path) == BUILD
+
+
+def test_run_filtered_thins_progress_bars(capsys):
+    script = r"""
+import sys
+print("2026/12/02 log line")
+for i in range(0, 101, 10):
+    sys.stdout.write(f"\rfetching chunks {i:3d}% |#####     | ({i} MB/100 MB)")
+sys.stdout.write("\r          \n")
+print("2026/12/02 done")
+sys.exit(3)
+"""
+    code = tiles.run_filtered([sys.executable, "-c", script])
+    lines = capsys.readouterr().out.splitlines()
+    assert code == 3
+    assert lines == [
+        "2026/12/02 log line",
+        "fetching chunks   0% | (0 MB/100 MB)",
+        "fetching chunks 100% | (100 MB/100 MB)",
+        "2026/12/02 done",
+    ]
