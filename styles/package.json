@@ -1,0 +1,16 @@
+{
+  "name": "basemaps-styles",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "materialize": "node scripts/materialize.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@maplibre/maplibre-gl-style-spec": "27.0.0",
+    "@protomaps/basemaps": "5.7.2",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}
