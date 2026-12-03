@@ -1,0 +1,23 @@
+#!/bin/sh
+# Blocks a commit if a staged style file isn't valid or isn't canonically
+# formatted. It checks what's staged, so committing part of a file works.
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+set -eu
+
+files=$(git diff --cached --name-only --diff-filter=ACMR -- 'styles/*/style.json' 'styles/*/upstream.json')
+[ -n "$files" ] || exit 0
+
+if ! command -v node >/dev/null 2>&1 || [ ! -d styles/node_modules ]; then
+  echo "pre-commit: needs node and \`pnpm install\` in styles/ to check styles" >&2
+  exit 1
+fi
+
+failed=0
+for file in $files; do
+  git show ":$file" | node styles/scripts/check.ts --stdin "$file" || failed=1
+done
+if [ "$failed" -ne 0 ]; then
+  echo "pre-commit: fix the problems above (\`pnpm fmt\` in styles/ fixes formatting), add the files again, and commit" >&2
+  exit 1
+fi

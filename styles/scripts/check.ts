@@ -1,45 +1,64 @@
-// Validates every style file and checks it is canonically formatted.
+// Validates style files and checks they are canonically formatted.
 //
-//   node scripts/check.ts          report problems, exit 1 if any
-//   node scripts/check.ts --fix    also rewrite files that aren't formatted
+//   node scripts/check.ts                 every style folder's style.json and upstream.json
+//   node scripts/check.ts --fix           also rewrite files that aren't formatted
+//   node scripts/check.ts --stdin <name>  one style read from stdin (the pre-commit hook)
 import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { formatStyle, styleErrors } from "./style.ts";
 
-const fix = process.argv.includes("--fix");
 const root = join(import.meta.dirname, "..");
 
-// A style folder is any top-level folder with a style.json.
-const files = readdirSync(root, { withFileTypes: true })
-  .filter((d) => d.isDirectory() && existsSync(join(root, d.name, "style.json")))
-  .flatMap((d) =>
-    ["style.json", "upstream.json"].map((f) => join(d.name, f)).filter((f) => existsSync(join(root, f))),
-  );
-
-let failed = false;
-for (const file of files) {
-  const text = readFileSync(join(root, file), "utf8");
+/** Problems with one file's text, and its formatted version if it parses. */
+function problems(name: string, text: string): { errors: string[]; formatted?: string } {
   let style;
   try {
     style = JSON.parse(text);
   } catch (e) {
-    console.error(`${file}: not valid JSON: ${(e as Error).message}`);
-    failed = true;
-    continue;
+    return { errors: [`${name}: not valid JSON: ${(e as Error).message}`] };
   }
-  const errors = styleErrors(style);
-  for (const e of errors) console.error(`${file}: ${e}`);
-  failed ||= errors.length > 0;
+  const errors = styleErrors(style).map((e) => `${name}: ${e}`);
+  return { errors, formatted: formatStyle(style) };
+}
 
-  const formatted = formatStyle(style);
-  if (formatted !== text) {
-    if (fix) {
-      writeFileSync(join(root, file), formatted);
-      console.log(`${file}: reformatted`);
-    } else {
-      console.error(`${file}: not formatted; run \`pnpm fmt\``);
-      failed = true;
-    }
+function styleFiles(): string[] {
+  // A style folder is any top-level folder with a style.json.
+  return readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(root, d.name, "style.json")))
+    .flatMap((d) =>
+      ["style.json", "upstream.json"].map((f) => join(d.name, f)).filter((f) => existsSync(join(root, f))),
+    );
+}
+
+const args = process.argv.slice(2);
+let failed = false;
+
+if (args[0] === "--stdin") {
+  const name = args[1] ?? "stdin";
+  const text = readFileSync(0, "utf8");
+  const { errors, formatted } = problems(name, text);
+  for (const e of errors) console.error(e);
+  if (formatted !== undefined && formatted !== text) {
+    console.error(`${name}: not formatted`);
+    errors.push("unformatted");
+  }
+  process.exit(errors.length ? 1 : 0);
+}
+
+const fix = args.includes("--fix");
+const files = styleFiles();
+for (const file of files) {
+  const text = readFileSync(join(root, file), "utf8");
+  const { errors, formatted } = problems(file, text);
+  for (const e of errors) console.error(e);
+  failed ||= errors.length > 0;
+  if (formatted === undefined || formatted === text) continue;
+  if (fix) {
+    writeFileSync(join(root, file), formatted);
+    console.log(`${file}: reformatted`);
+  } else {
+    console.error(`${file}: not formatted; run \`pnpm fmt\``);
+    failed = true;
   }
 }
 if (!failed) console.log(`${files.length} files OK`);
