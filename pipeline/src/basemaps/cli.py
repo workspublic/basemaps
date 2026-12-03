@@ -7,7 +7,7 @@ from typing import Annotated, NoReturn
 import httpx
 import typer
 
-from basemaps import history, publish, tiles
+from basemaps import assets, history, publish, tiles
 from basemaps import smoke as smoke_test
 from basemaps import verify as verification
 from basemaps.builds import BuildError, find_build, load_build, save_build
@@ -201,6 +201,33 @@ def show_history(
         typer.echo(history.table(records))
     else:
         typer.echo("No runs logged yet")
+
+
+@app.command()
+def publish_style(
+    name: Annotated[str, typer.Argument(help="Style folder under styles/, e.g. dataviz-dark.")],
+) -> None:
+    """Check a style, then upload it and its sprites to R2."""
+    try:
+        directory = assets.style_dir(name)
+        assets.check_styles()
+        key = assets.style_key(name)
+        assets.publish_style(publish.r2_remote(r2_settings()), directory)
+    except (ConfigError, publish.PublishError) as error:
+        _fail(error)
+    typer.echo(f"Published {key}/style.json")
+
+
+@app.command()
+def publish_fonts() -> None:
+    """Upload the glyph fonts styles use (pinned basemaps-assets commit)."""
+    try:
+        remote = publish.r2_remote(r2_settings())
+        fonts = assets.fetch_fonts(data_dir())
+        assets.publish_fonts(remote, fonts)
+    except (ConfigError, publish.PublishError, httpx.HTTPError, OSError) as error:
+        _fail(error)
+    typer.echo(f"Published fonts from {assets.FONTS_REPO}@{assets.FONTS_COMMIT[:12]}")
 
 
 @app.command()
