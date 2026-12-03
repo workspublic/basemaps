@@ -220,14 +220,14 @@ def publish_style(
 
 @app.command()
 def publish_fonts() -> None:
-    """Upload the glyph fonts styles use (pinned basemaps-assets commit)."""
+    """Convert the pinned fonts to glyphs and upload them to R2."""
     try:
         remote = publish.r2_remote(r2_settings())
         fonts = assets.fetch_fonts(data_dir())
         assets.publish_fonts(remote, fonts)
     except (ConfigError, publish.PublishError, httpx.HTTPError, OSError) as error:
         _fail(error)
-    typer.echo(f"Published fonts from {assets.FONTS_REPO}@{assets.FONTS_COMMIT[:12]}")
+    typer.echo(f"Published {', '.join(assets.FONTS)} from {assets.FONT_RELEASE}")
 
 
 @app.command()

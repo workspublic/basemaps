@@ -1323,7 +1323,7 @@
       "filter": ["==", "kind", "address"],
       "layout": {
         "symbol-placement": "point",
-        "text-font": ["Noto Sans Italic"],
+        "text-font": ["IBM Plex Sans Italic"],
         "text-field": ["get", "addr_housenumber"],
         "text-size": 12
       },
@@ -1342,7 +1342,7 @@
       "filter": ["in", "kind", "river", "stream"],
       "layout": {
         "symbol-placement": "line",
-        "text-font": ["Noto Sans Italic"],
+        "text-font": ["IBM Plex Sans Italic"],
         "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
         "text-size": 12,
         "text-letter-spacing": 0.2
@@ -1377,7 +1377,7 @@
       "layout": {
         "symbol-sort-key": ["get", "min_zoom"],
         "symbol-placement": "line",
-        "text-font": ["Noto Sans Regular"],
+        "text-font": ["IBM Plex Sans Regular"],
         "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
         "text-size": 12
       },
@@ -1394,7 +1394,7 @@
       "source-layer": "water",
       "filter": ["in", "kind", "sea", "ocean", "bay", "strait", "fjord"],
       "layout": {
-        "text-font": ["Noto Sans Italic"],
+        "text-font": ["IBM Plex Sans Italic"],
         "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
         "text-size": ["interpolate", ["linear"], ["zoom"], 3, 10, 10, 12],
         "text-letter-spacing": 0.1,
@@ -1414,7 +1414,7 @@
       "source-layer": "earth",
       "filter": ["in", "kind", "island"],
       "layout": {
-        "text-font": ["Noto Sans Italic"],
+        "text-font": ["IBM Plex Sans Italic"],
         "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
         "text-size": 10,
         "text-letter-spacing": 0.1,
@@ -1433,7 +1433,7 @@
       "source-layer": "water",
       "filter": ["in", "kind", "lake", "water"],
       "layout": {
-        "text-font": ["Noto Sans Italic"],
+        "text-font": ["IBM Plex Sans Italic"],
         "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
         "text-size": [
           "interpolate",
@@ -1482,7 +1482,7 @@
           ]
         ],
         "text-field": ["get", "shield_text"],
-        "text-font": ["Noto Sans Medium"],
+        "text-font": ["IBM Plex Sans Medium"],
         "text-size": 8,
         "icon-size": 0.8,
         "symbol-placement": "line",
@@ -1501,7 +1501,7 @@
       "layout": {
         "symbol-sort-key": ["get", "min_zoom"],
         "symbol-placement": "line",
-        "text-font": ["Noto Sans Regular"],
+        "text-font": ["IBM Plex Sans Regular"],
         "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
         "text-size": 12
       },
@@ -1525,7 +1525,7 @@
           ["get", "min_zoom"]
         ],
         "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
-        "text-font": ["Noto Sans Regular"],
+        "text-font": ["IBM Plex Sans Regular"],
         "text-max-width": 7,
         "text-letter-spacing": 0.1,
         "text-padding": [
@@ -1575,7 +1575,7 @@
           6,
           ["coalesce", ["get", "name:en"], ["get", "name"]]
         ],
-        "text-font": ["Noto Sans Regular"],
+        "text-font": ["IBM Plex Sans Regular"],
         "text-size": ["interpolate", ["linear"], ["zoom"], 3, 11, 7, 16],
         "text-radial-offset": 0.2,
         "text-anchor": "center",
@@ -1606,8 +1606,8 @@
         "text-font": [
           "case",
           ["<=", ["get", "min_zoom"], 5],
-          ["literal", ["Noto Sans Medium"]],
-          ["literal", ["Noto Sans Regular"]]
+          ["literal", ["IBM Plex Sans Medium"]],
+          ["literal", ["IBM Plex Sans Regular"]]
         ],
         "symbol-sort-key": [
           "case",
@@ -1730,7 +1730,7 @@
           ["get", "min_zoom"]
         ],
         "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
-        "text-font": ["Noto Sans Medium"],
+        "text-font": ["IBM Plex Sans Medium"],
         "text-size": [
           "interpolate",
           ["linear"],

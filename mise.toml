@@ -7,6 +7,14 @@ pnpm = "12.23.0"
 python = "3.15.2"
 uv = "0.13.10"
 
+# Converts fonts to MapLibre glyphs for `basemaps publish-fonts` (local use only)
+[tools."github:stadiamaps/sdf_font_tools"]
+version = "1.5.1"
+version_prefix = "cli-v"
+bin = "build_pbf_glyphs"
+# No Apple silicon build; the Intel one runs under Rosetta
+platforms = { macos-arm64 = { asset_pattern = "build_pbf_glyphs.x86_64-apple-darwin" } }
+
 [env]
 # Loads DATA_DIR and other local settings. Ignored if the file doesn't exist.
 _.file = ".env"
