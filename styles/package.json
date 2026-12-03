@@ -5,7 +5,8 @@
   "license": "MIT",
   "scripts": {
     "materialize": "node scripts/materialize.ts",
-    "typecheck": "tsc --noEmit"
+    "check": "tsc --noEmit && node scripts/check.ts",
+    "fmt": "node scripts/check.ts --fix"
   },
   "devDependencies": {
     "@maplibre/maplibre-gl-style-spec": "27.0.0",
