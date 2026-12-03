@@ -17,6 +17,16 @@ Commit both files unchanged first, so the first real edit has a clean diff. `ups
 
 `--host` defaults to `$BASEMAPS_HOST`. The style uses full URLs rather than a placeholder so that Maputnik and QGIS can load the file as it is.
 
+## Editing a style
+
+```sh
+pnpm maputnik dataviz-dark   # then open http://localhost:8888
+```
+
+This runs [Maputnik](https://maplibre.org/maputnik/) in Docker on the style's own file. Every change in Maputnik is saved straight to `style.json`, and Maputnik reloads when the file changes on disk. So you can edit in Maputnik's UI, or ask Claude (or any editor) to change `style.json`, and both see each other's changes. Avoid doing both at the same moment: whichever saves last wins.
+
+Each style has an `id` matching its folder name; Maputnik saves by it, and would make up a random one without it.
+
 ## Checking a style
 
 ```sh
