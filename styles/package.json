@@ -7,7 +7,7 @@
     "materialize": "node scripts/materialize.ts",
     "check": "tsc --noEmit && node scripts/check.ts",
     "fmt": "node scripts/check.ts --fix",
-    "maputnik": "scripts/maputnik.sh"
+    "maputnik": "node scripts/maputnik.ts"
   },
   "devDependencies": {
     "@maplibre/maplibre-gl-style-spec": "27.0.0",

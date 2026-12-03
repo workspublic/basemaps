@@ -23,7 +23,9 @@ Commit both files unchanged first, so the first real edit has a clean diff. `ups
 pnpm maputnik dataviz-dark   # then open http://localhost:8888
 ```
 
-This runs [Maputnik](https://maplibre.org/maputnik/) in Docker on the style's own file. Every change in Maputnik is saved straight to `style.json`, and Maputnik reloads when the file changes on disk. So you can edit in Maputnik's UI, or ask Claude (or any editor) to change `style.json`, and both see each other's changes. Avoid doing both at the same moment: whichever saves last wins.
+This runs [Maputnik](https://maplibre.org/maputnik/) in Docker on the style. Every change in Maputnik is saved to `style.json`, and Maputnik reloads when `style.json` changes on disk. So you can edit in Maputnik's UI, or ask Claude (or any editor) to change `style.json`, and both see each other's changes. Avoid doing both at the same moment: whichever saves last wins.
+
+How it works: Maputnik's own file watching stops working when an editor replaces the file instead of writing into it, as many do. So Maputnik edits a copy in a temporary folder, and `scripts/maputnik.ts` syncs the copy and `style.json` both ways. Maputnik's saves reach `style.json` in the canonical format. Set `MAPUTNIK_PORT` to use a port other than 8888.
 
 Each style has an `id` matching its folder name; Maputnik saves by it, and would make up a random one without it.
 
