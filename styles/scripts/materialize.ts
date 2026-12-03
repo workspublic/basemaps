@@ -27,8 +27,10 @@ if (!flavor || !name || !host || !out) {
 const version: string = createRequire(import.meta.url)("@protomaps/basemaps/package.json").version;
 const base = `https://${host}`;
 
-const style: StyleSpecification = {
+// Maputnik's local editing mode saves by id, and makes one up if it's missing
+const style: StyleSpecification & { id: string } = {
   version: 8,
+  id: name,
   name,
   metadata: { "workspublic:upstream": `@protomaps/basemaps ${version}, flavor ${flavor}` },
   sources: {
