@@ -136,7 +136,7 @@ Cloudflare:
 - [x] Create an R2 account API token: Object Read & Write, applied to that bucket only
 - [x] Deploy the Worker on the custom domain ([steps](worker/README.md#deploy))
 - [x] Deploy the trigger Worker and give it its GitHub token ([steps](trigger/README.md))
-- [ ] Set a budget alert under **Manage Account → Billing → Billable Usage** (about $5; expected spend is about $0.40 a month). It covers the whole account, emails only, and arrives a day late
+- [x] Set a budget alert under **Manage Account → Billing → Billable Usage** (about $5; expected spend is about $0.40 a month). It covers the whole account, emails only, and arrives a day late
 
 GitHub:
 
