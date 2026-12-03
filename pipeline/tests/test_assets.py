@@ -58,16 +58,18 @@ def test_fetch_fonts_unpacks_only_fonts(tmp_path, remote):
         top = f"basemaps-assets-{assets.FONTS_COMMIT}"
         add(tar, f"{top}/README.md")
         add(tar, f"{top}/fonts/OFL.txt")
-        add(tar, f"{top}/fonts/Noto Sans Regular/0-255.pbf")
+        for font in assets.FONTSTACKS:
+            add(tar, f"{top}/fonts/{font}/0-255.pbf")
+        add(tar, f"{top}/fonts/Noto Sans Devanagari Regular v1/0-255.pbf")
         add(tar, f"{top}/sprites/v4/black.png")
 
     fonts = assets.fetch_fonts(tmp_path)  # archive already there, so no download
     assert fonts == stage / name / "fonts"
-    assert sorted(p.relative_to(stage / name).as_posix() for p in (stage / name).rglob("*") if p.is_file()) == [
-        "fonts/Noto Sans Regular/0-255.pbf",
-        "fonts/OFL.txt",
-    ]
-    assert assets.fetch_fonts(tmp_path) == fonts  # second call reuses it
+    # Only the fontstacks we use, plus the license
+    assert sorted(p.relative_to(fonts).as_posix() for p in fonts.rglob("*") if p.is_file()) == sorted(
+        [f"{font}/0-255.pbf" for font in assets.FONTSTACKS] + ["OFL.txt"]
+    )
+    assert assets.fetch_fonts(tmp_path) == fonts  # unpacks again from the kept download
 
     assets.publish_fonts(remote, fonts)
     assert sorted(publish.list_files(remote, "fonts/Noto Sans Regular")) == ["0-255.pbf"]

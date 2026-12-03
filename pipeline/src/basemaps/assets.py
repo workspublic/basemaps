@@ -4,6 +4,7 @@ Unlike tile builds these aren't dated: publishing overwrites `v1/` in place,
 and the Worker serves it with a short cache.
 """
 
+import shutil
 import subprocess
 import tarfile
 from pathlib import Path
@@ -18,6 +19,9 @@ STYLE_MAJOR = 1
 # Fonts come from a pinned commit of protomaps/basemaps-assets (OFL, see fonts/OFL.txt)
 FONTS_REPO = "protomaps/basemaps-assets"
 FONTS_COMMIT = "028c18f713baecad011301ff7a69acc39bcc2ae7"  # 2025-10-31
+# The fontstacks our styles use. The repo also has a Devanagari font, which
+# we leave out (its files are mostly symlinks, which rclone skips anyway).
+FONTSTACKS = ("Noto Sans Regular", "Noto Sans Medium", "Noto Sans Italic")
 
 
 def style_key(name: str) -> str:
@@ -53,13 +57,13 @@ def publish_style(remote: Remote, directory: Path) -> str:
 
 
 def fetch_fonts(data_dir: Path) -> Path:
-    """Download and unpack the pinned fonts once. Returns the fonts folder."""
+    """Unpack the fonts we use from the pinned commit. Returns the fonts folder.
+
+    The download is kept; unpacking is quick, so it's redone every time and
+    always matches FONTSTACKS.
+    """
     stage = data_dir / "80_fonts"
     name = f"basemaps-assets-{FONTS_COMMIT[:12]}"
-    fonts = stage / name / "fonts"
-    if fonts.is_dir():
-        return fonts
-
     archive = stage / f"{name}.tar.gz"
     if not archive.is_file():
         stage.mkdir(parents=True, exist_ok=True)
@@ -72,19 +76,24 @@ def fetch_fonts(data_dir: Path) -> Path:
                     file.write(chunk)
         partial.rename(archive)
 
-    unpacked = stage / f"{name}.part"
+    wanted = {"OFL.txt", *FONTSTACKS}
+    fonts = stage / name / "fonts"
+    shutil.rmtree(stage / name, ignore_errors=True)
     with tarfile.open(archive) as tar:
-        # GitHub archives have one top folder, <repo>-<commit>/
-        members = [m for m in tar.getmembers() if m.name.split("/")[1:2] == ["fonts"]]
-        if not members:
-            raise PublishError(f"No fonts/ folder in {archive}")
-        tar.extractall(unpacked, members=members, filter="data")
-    top = members[0].name.split("/")[0]
-    (unpacked / top).rename(stage / name)
-    unpacked.rmdir()
+        # GitHub archives have one top folder, <repo>-<commit>/; we want <top>/fonts/<wanted>...
+        members = []
+        for member in tar.getmembers():
+            parts = member.name.split("/")
+            if parts[1:2] == ["fonts"] and len(parts) > 2 and parts[2] in wanted and member.isfile():
+                member.name = "/".join(parts[2:])
+                members.append(member)
+        missing = wanted - {m.name.split("/")[0] for m in members}
+        if missing:
+            raise PublishError(f"Not in {archive}: {', '.join(sorted(missing))}")
+        tar.extractall(fonts, members=members, filter="data")
     return fonts
 
 
 def publish_fonts(remote: Remote, fonts: Path) -> None:
     """Upload every fontstack, plus the font license. Unchanged files are skipped."""
-    _rclone(remote, "copy", "--checksum", str(fonts), remote.path("fonts"), show_output=True)
+    _rclone(remote, "copy", "--checksum", "--transfers=16", str(fonts), remote.path("fonts"), show_output=True)
