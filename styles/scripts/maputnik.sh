@@ -20,6 +20,6 @@ if [ ! -f "$dir/style.json" ]; then
   exit 1
 fi
 
-echo "Maputnik is editing $style/style.json at http://localhost:$PORT (Ctrl+C to stop)"
-exec docker run --rm -it --platform linux/amd64 -p "$PORT:8000" -v "$dir:/style" "$IMAGE" \
-  --file /style/style.json --watch --no-browser
+echo "Editing $style/style.json in Maputnik (Ctrl+C to stop)"
+exec docker run --rm -it --platform linux/amd64 -p "$PORT:$PORT" -v "$dir:/style" "$IMAGE" \
+  --file /style/style.json --watch --no-browser --port "$PORT"
