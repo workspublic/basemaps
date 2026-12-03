@@ -2,7 +2,7 @@
 
 A self-hosted vector basemap for MapLibre GL JS and QGIS, built from the [Protomaps](https://protomaps.com) planet.
 
-**Status:** phase 1 (tiles) is done and live; the first unattended monthly build runs on January 1, 2027. Phase 2 (styles) is next. For routine upkeep, see [maintenance](docs/maintenance.md); when something goes wrong, the [runbook](docs/runbook.md). See [docs/plan.md](docs/plan.md) for the full design and build order.
+**Status:** phase 1 (tiles) is done and live; the first unattended monthly build runs on January 1, 2027. Phase 2 (styles) is under way: the first style, `dataviz-dark`, is live ([how to use it](#using-the-style)). For routine upkeep, see [maintenance](docs/maintenance.md); when something goes wrong, the [runbook](docs/runbook.md). See [docs/plan.md](docs/plan.md) for the full design and build order.
 
 ## How it works
 
@@ -22,17 +22,41 @@ All under `https://basemaps.workspublic.co`:
 | `/tiles/protomaps-us/v4/latest/{z}/{x}/{y}.mvt` | The current build's tiles at a fixed address | 1 day |
 | `/tiles/protomaps-us/v4/YYYYMMDD.json` | TileJSON for one build | 1 year |
 | `/tiles/protomaps-us/v4/YYYYMMDD/{z}/{x}/{y}.mvt` | One build's tiles | 1 year |
-| `/styles/dark/v1/style.json` | MapLibre style (phase 2) | 5 minutes |
-| `/fonts/{fontstack}/{range}.pbf` | Glyphs (phase 2) | 30 days |
+| `/styles/dataviz-dark/v1/style.json` | The `dataviz-dark` MapLibre style | 5 minutes |
+| `/styles/dataviz-dark/v1/sprite[@2x].{json,png}` | Its icons | 5 minutes |
+| `/fonts/{fontstack}/{range}.pbf` | Glyphs (IBM Plex Sans) | 30 days |
 
 `v4` is the Protomaps tile schema version. Only the current and previous builds are kept, so dated URLs stop working after about two months.
 
-- **MapLibre:** use the style URL (phase 2), or add `latest.json` as a vector source in your own style.
+- **MapLibre:** use a style URL ([see below](#using-the-style)), or add `latest.json` as a vector source in your own style.
 - **QGIS:** add a generic vector tile connection with the `latest/{z}/{x}/{y}.mvt` URL, min zoom 0 and **max zoom 15**. QGIS doesn't read TileJSON. Max zoom must be exactly 15, even if you want to zoom in further: QGIS then keeps drawing the zoom 15 tiles (tested to 1:530, about zoom 20). Set higher, it asks for tiles that don't exist and the map goes blank past about 1:4,300.
 
 Tiles stop at zoom 15 because the Protomaps data does. Zoom 15 tiles hold every feature, with positions precise to about 0.3 m, so clients can zoom in to about 20 without losing detail.
 
 The DC test build is at the same paths with `protomaps-dc` in place of `protomaps-us`.
+
+## Using the style
+
+`dataviz-dark` is a dark style for putting data on: dark water, muted land and roads, quiet labels. In MapLibre GL JS:
+
+```ts
+import maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+
+const map = new maplibregl.Map({
+  container: "map",
+  style: "https://basemaps.workspublic.co/styles/dataviz-dark/v1/style.json",
+  center: [-77.03, 38.9],
+  zoom: 11,
+});
+```
+
+- **Attribution:** the style carries the Protomaps and OpenStreetMap credit, and MapLibre's default attribution control shows it. Keep that control on.
+- **Your data under the labels:** every label layer's id starts with `places_`, and `places_subplace` is the first. Add your layers before it, with `map.addLayer(layer, "places_subplace")`, so place names stay readable on top.
+- **Updates:** `v1` changes in place when the style is republished, and clients pick it up within 5 minutes. A change that would break maps built on it (such as renaming layers) goes to `v2` instead.
+- **Coverage:** the U.S. in detail; elsewhere the map stops at z7.
+
+To change the style, see [styles/README.md](styles/README.md).
 
 ## Layout
 
@@ -42,7 +66,7 @@ The DC test build is at the same paths with `protomaps-dc` in place of `protomap
 | `regions/` | Extraction region polygons |
 | `worker/` | Cloudflare Worker ([how it works and how to deploy](worker/README.md)) |
 | `trigger/` | Cron Worker that starts the monthly build ([setup](trigger/README.md)) |
-| `styles/` | Style generator (phase 2) |
+| `styles/` | MapLibre styles and the tools to edit and publish them ([how](styles/README.md)) |
 | `tools/style-lab/` | Visual style iteration tool (phase 2) |
 
 ## Local setup
