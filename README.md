@@ -169,6 +169,7 @@ Alerting:
 Ideas we like but haven't committed to.
 
 - **Our own U.S. places layer.** Protomaps decides which towns go into each zoom's tiles, and its ranking leaves rural areas bare: around Bloomington, Illinois, the z9 tiles hold only county seats and larger towns, and Le Roy (pop. 3,400) arrives at z11, a zoom after villages of a few hundred people (that part is a bug: [protomaps/basemaps#648](https://github.com/protomaps/basemaps/issues/648)). No style can show places that aren't in the tile. Instead, build a small PMTiles of every U.S. town (for example from Census place points joined to population), with only a population floor per zoom, and let label collision thin them, largest first. Rural towns would then appear early and dense suburbs would thin themselves. Our tiles are U.S.-only from z8, so styles would use Protomaps place labels below z8 and this layer from z8 up. Cost: a new pipeline step and a second source in each style.
+- **A basemap gallery.** A small public website that shows each published style on a live map, with places to jump to (a dense city, a rural area, the whole country), and a copyable snippet for using it: the style URL, MapLibre GL JS code, and the QGIS connection settings. It would make the styles easy to find and adopt without reading this README, and could grow into the side-by-side compare page planned for style editing.
 
 ## Attribution
 
